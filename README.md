@@ -15,6 +15,7 @@ Part of the [Conference Tools](https://github.com/adamjenkins/moodle-conference-
 
 Add a **Conference Submissions** activity to open a call for abstracts. Presenters submit a title, abstract and speakers; organisers configure what is collected and how it is categorised.
 
+- **Open & close dates** — shown on the course page and in the activity header, as the quiz does; the activity page also shows the close date in large type above and below the description.
 - **Title & abstract limits** — by character or word count, enforced live as you type and again server-side.
 - **Speakers** — the primary speaker defaults to the submitter; co-presenters are added by picking an enrolled user or typing a name/email, and reordered by drag.
 - **Custom fields** — add any number of optional fields (short or long text, dropdown, checkbox, date, number, or URL), each freely labelled and optionally required. A field's type locks once any submission has answered it (stored answers only make sense under the type they were captured with — delete the field and add a new one to change type).

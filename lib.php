@@ -176,6 +176,44 @@ function confsubmissions_update_instance(stdClass $data, ?mod_confsubmissions_mo
 }
 
 /**
+ * Returns the information cached for the course page: the description (when
+ * "Display description on course page" is on) and the submissions open/close
+ * dates read by \mod_confsubmissions\dates.
+ *
+ * @param stdClass $coursemodule The course_module record
+ * @return cached_cm_info|false
+ */
+function confsubmissions_get_coursemodule_info($coursemodule) {
+    global $DB;
+
+    $instance = $DB->get_record(
+        'confsubmissions',
+        ['id' => $coursemodule->instance],
+        'id, name, intro, introformat, timeopen, timeclose'
+    );
+    if (!$instance) {
+        return false;
+    }
+
+    $result = new cached_cm_info();
+    $result->name = $instance->name;
+
+    // Defining this function switches off core's own intro fallback, so it is done here.
+    if ($coursemodule->showdescription) {
+        $result->content = format_module_intro('confsubmissions', $instance, $coursemodule->id, false);
+    }
+
+    if ($instance->timeopen) {
+        $result->customdata['timeopen'] = (int) $instance->timeopen;
+    }
+    if ($instance->timeclose) {
+        $result->customdata['timeclose'] = (int) $instance->timeclose;
+    }
+
+    return $result;
+}
+
+/**
  * Deletes an instance of the confsubmissions activity and all associated data.
  *
  * @param int $id The instance id

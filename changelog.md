@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- The submissions open and close dates are shown on the course page and in the activity header,
+  as the quiz does (`\mod_confsubmissions\dates`, fed by the new
+  `confsubmissions_get_coursemodule_info()`).
+- The activity page shows the close date in large type above and below the description.
+
 ## [0.1.2] - 2026-10-04
 
 ### Changed

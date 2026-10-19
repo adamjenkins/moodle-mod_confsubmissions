@@ -188,8 +188,25 @@ if ($deleteid) {
 echo $OUTPUT->header();
 echo $OUTPUT->heading(format_string($confsubmissions->name), 2);
 
+// The close date is shown large above and below the description, so nobody
+// reading the call misses the deadline (the activity header above already
+// lists both dates in the standard small style).
+$closedate = '';
+if ($confsubmissions->timeclose) {
+    $closedate = html_writer::div(
+        get_string(
+            time() < $confsubmissions->timeclose ? 'closedatebanner' : 'closeddatebanner',
+            'mod_confsubmissions',
+            userdate($confsubmissions->timeclose, get_string('strftimedaydatetime', 'langconfig'))
+        ),
+        'mod_confsubmissions-closedate'
+    );
+}
+
+echo $closedate;
 if (!empty($confsubmissions->intro)) {
     echo $OUTPUT->box(format_module_intro('confsubmissions', $confsubmissions, $cm->id), 'generalbox', 'intro');
+    echo $closedate;
 }
 
 $links = [];
