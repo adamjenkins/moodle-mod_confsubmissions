@@ -67,7 +67,6 @@ if ($deleteid) {
 
     if (!$confirm) {
         echo $OUTPUT->header();
-        echo $OUTPUT->heading(format_string($confsubmissions->name), 2);
         echo $OUTPUT->confirm(
             get_string('confirmdeletesubmissiontype', 'mod_confsubmissions', format_string($submissiontype->name)),
             new moodle_url($pageurl, ['delete' => $deleteid, 'confirm' => 1, 'sesskey' => sesskey()]),
@@ -145,14 +144,15 @@ if ($typeform->is_cancelled()) {
     }
 }
 
+// The activity name is already shown by core's page/activity header (see view.php).
+$headinglevel = $PAGE->activityheader->get_heading_level();
 echo $OUTPUT->header();
-echo $OUTPUT->heading(format_string($confsubmissions->name), 2);
-echo $OUTPUT->heading(get_string('managesubmissiontypes', 'mod_confsubmissions'), 3);
+echo $OUTPUT->heading(get_string('managesubmissiontypes', 'mod_confsubmissions'), $headinglevel);
 
 $submissiontypes = api::get_submission_types($cm->id);
 
 if ($submissiontypes) {
-    echo $OUTPUT->heading(get_string('submissiontypelist', 'mod_confsubmissions'), 4);
+    echo $OUTPUT->heading(get_string('submissiontypelist', 'mod_confsubmissions'), $headinglevel + 1);
 
     $table = new html_table();
     $table->head = [
@@ -193,7 +193,7 @@ if ($submissiontypes) {
 
 echo $OUTPUT->heading(
     $editid ? get_string('editsubmissiontype', 'mod_confsubmissions') : get_string('addsubmissiontype', 'mod_confsubmissions'),
-    4
+    $headinglevel + 1
 );
 $typeform->display();
 

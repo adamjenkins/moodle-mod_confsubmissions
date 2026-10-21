@@ -68,7 +68,6 @@ if ($deleteid) {
 
     if (!$confirm) {
         echo $OUTPUT->header();
-        echo $OUTPUT->heading(format_string($confsubmissions->name), 2);
         echo $OUTPUT->confirm(
             get_string('confirmdeletefield', 'mod_confsubmissions', format_string($field->name)),
             new moodle_url($pageurl, ['delete' => $deleteid, 'confirm' => 1, 'sesskey' => sesskey()]),
@@ -128,14 +127,15 @@ if ($fieldform->is_cancelled()) {
     }
 }
 
+// The activity name is already shown by core's page/activity header (see view.php).
+$headinglevel = $PAGE->activityheader->get_heading_level();
 echo $OUTPUT->header();
-echo $OUTPUT->heading(format_string($confsubmissions->name), 2);
-echo $OUTPUT->heading(get_string('managefields', 'mod_confsubmissions'), 3);
+echo $OUTPUT->heading(get_string('managefields', 'mod_confsubmissions'), $headinglevel);
 
 $fields = api::get_fields($confsubmissions->id);
 
 if ($fields) {
-    echo $OUTPUT->heading(get_string('fieldlist', 'mod_confsubmissions'), 4);
+    echo $OUTPUT->heading(get_string('fieldlist', 'mod_confsubmissions'), $headinglevel + 1);
 
     $table = new html_table();
     $table->head = [
@@ -178,7 +178,7 @@ if ($fields) {
 
 echo $OUTPUT->heading(
     $editid ? get_string('editfield', 'mod_confsubmissions') : get_string('addfield', 'mod_confsubmissions'),
-    4
+    $headinglevel + 1
 );
 $fieldform->display();
 

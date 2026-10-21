@@ -86,7 +86,7 @@ $editurl = $canedit
 
 $detail = new submission_detail($submission, $speakers, $fields, $fieldvalues, $track, $canedit, $editurl);
 
+// The activity name is already shown by core's page/activity header (see view.php).
 echo $OUTPUT->header();
-echo $OUTPUT->heading(format_string($confsubmissions->name), 2);
 echo $OUTPUT->render($detail);
 echo $OUTPUT->footer();

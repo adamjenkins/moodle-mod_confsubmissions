@@ -185,8 +185,15 @@ if ($deleteid) {
     redirect($pageurl, get_string('submissiondeleted', 'mod_confsubmissions'), null, \core\output\notification::NOTIFY_SUCCESS);
 }
 
+// The activity name is already shown by core (Boost's page header, see
+// theme/boost/classes/output/core_renderer.php), so this page does not print it again.
+// The intro is different: the activity header's description is blanked above and this
+// page prints its own intro box below, framed by the close-date banners. Our own
+// section headings take the level core's activity header leaves free below it (2, or 3
+// when the theme also prints the activity title as an h2).
+$headinglevel = $PAGE->activityheader->get_heading_level();
+
 echo $OUTPUT->header();
-echo $OUTPUT->heading(format_string($confsubmissions->name), 2);
 
 // The close date is shown large above and below the description, so nobody
 // reading the call misses the deadline (the activity header above already
@@ -245,7 +252,7 @@ if ($links) {
 }
 
 if ($canviewown) {
-    echo $OUTPUT->heading(get_string('mysubmissions', 'mod_confsubmissions'), 3);
+    echo $OUTPUT->heading(get_string('mysubmissions', 'mod_confsubmissions'), $headinglevel);
 
     if ($cansubmit && $callisopen) {
         echo $OUTPUT->single_button(
@@ -303,7 +310,7 @@ if ($canviewown) {
 }
 
 if ($canviewall) {
-    echo $OUTPUT->heading(get_string('allsubmissions', 'mod_confsubmissions'), 3);
+    echo $OUTPUT->heading(get_string('allsubmissions', 'mod_confsubmissions'), $headinglevel);
 
     // Plain GET filter form: no JS required.
     echo html_writer::start_tag('form', [

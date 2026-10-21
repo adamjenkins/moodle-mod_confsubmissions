@@ -63,7 +63,6 @@ if ($deleteid) {
 
     if (!$confirm) {
         echo $OUTPUT->header();
-        echo $OUTPUT->heading(format_string($confsubmissions->name), 2);
         echo $OUTPUT->confirm(
             get_string('confirmdeletetrack', 'mod_confsubmissions', format_string($track->name)),
             new moodle_url($pageurl, ['delete' => $deleteid, 'confirm' => 1, 'sesskey' => sesskey()]),
@@ -121,14 +120,15 @@ if ($trackform->is_cancelled()) {
     }
 }
 
+// The activity name is already shown by core's page/activity header (see view.php).
+$headinglevel = $PAGE->activityheader->get_heading_level();
 echo $OUTPUT->header();
-echo $OUTPUT->heading(format_string($confsubmissions->name), 2);
-echo $OUTPUT->heading(get_string('managetracks', 'mod_confsubmissions'), 3);
+echo $OUTPUT->heading(get_string('managetracks', 'mod_confsubmissions'), $headinglevel);
 
 $tracks = api::get_tracks($cm->id);
 
 if ($tracks) {
-    echo $OUTPUT->heading(get_string('tracklist', 'mod_confsubmissions'), 4);
+    echo $OUTPUT->heading(get_string('tracklist', 'mod_confsubmissions'), $headinglevel + 1);
 
     $table = new html_table();
     $table->head = [
@@ -184,7 +184,7 @@ if ($tracks) {
 
 echo $OUTPUT->heading(
     $editid ? get_string('edittrack', 'mod_confsubmissions') : get_string('addtrack', 'mod_confsubmissions'),
-    4
+    $headinglevel + 1
 );
 $trackform->display();
 

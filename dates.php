@@ -91,9 +91,9 @@ if ($conferencedays) {
     }
 }
 
+// The activity name is already shown by core's page/activity header (see view.php).
 echo $OUTPUT->header();
-echo $OUTPUT->heading(format_string($confsubmissions->name), 2);
-echo $OUTPUT->heading(get_string('managedisableddates', 'mod_confsubmissions'), 3);
+echo $OUTPUT->heading(get_string('managedisableddates', 'mod_confsubmissions'), $PAGE->activityheader->get_heading_level());
 
 if (!$datesform) {
     echo $OUTPUT->notification(get_string('nodisableddatesconferencedates', 'mod_confsubmissions'), 'info');

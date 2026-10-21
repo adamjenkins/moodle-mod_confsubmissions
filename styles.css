@@ -67,6 +67,17 @@
     white-space: nowrap;
 }
 
+/*
+ * Live title/abstract counter inserted after the field by amd/src/limitcounter.js.
+ * Core's .felement is a wrapping flex row (align-items-start), so after the
+ * size-limited Title input the counter otherwise sat beside the input, flush
+ * and top-aligned; a full-width flex basis always puts it on its own line
+ * below the field, the same as under the full-width Abstract textarea.
+ */
+.mod_confsubmissions-limitcounter {
+    flex-basis: 100%;
+}
+
 .mod_confsubmissions-closedate {
     font-size: 1.5rem;
     font-weight: bold;

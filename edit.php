@@ -217,11 +217,11 @@ if ($mform && $mform->is_cancelled()) {
     redirect($viewurl, get_string('submissionsaved', 'mod_confsubmissions'), null, \core\output\notification::NOTIFY_SUCCESS);
 }
 
+// The activity name is already shown by core's page/activity header (see view.php).
 echo $OUTPUT->header();
-echo $OUTPUT->heading(format_string($confsubmissions->name), 2);
 echo $OUTPUT->heading(
     $submission ? get_string('editsubmission', 'mod_confsubmissions') : get_string('newsubmission', 'mod_confsubmissions'),
-    3
+    $PAGE->activityheader->get_heading_level()
 );
 
 if ($callclosed) {
