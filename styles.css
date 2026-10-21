@@ -22,7 +22,7 @@
 }
 
 .mod_confsubmissions-speaker-row-primary {
-    background-color: rgba(0, 0, 0, 0.02);
+    background-color: var(--mds-bg-surface-subtle, var(--bs-tertiary-bg, rgba(0, 0, 0, 0.02)));
 }
 
 .mod_confsubmissions-speaker-heading {
