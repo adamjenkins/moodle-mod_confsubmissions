@@ -46,6 +46,7 @@ $capabilities = [
         'contextlevel' => CONTEXT_MODULE,
         'archetypes'   => [
             'student' => CAP_ALLOW,
+            'user'    => CAP_ALLOW,
         ],
     ],
 
@@ -54,6 +55,7 @@ $capabilities = [
         'contextlevel' => CONTEXT_MODULE,
         'archetypes'   => [
             'student' => CAP_ALLOW,
+            'user'    => CAP_ALLOW,
         ],
     ],
 

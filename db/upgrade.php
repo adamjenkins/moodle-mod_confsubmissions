@@ -462,5 +462,28 @@ function xmldb_confsubmissions_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026071000, 'confsubmissions');
     }
 
+    if ($oldversion < 2026102300) {
+        // Authenticated users may now submit and see their own submissions by default (guests
+        // still cannot: core refuses write capabilities to the guest account). Archetype
+        // defaults only apply on install or role reset, so grant them to the existing
+        // authenticated-user roles here, leaving alone any role an admin has already set
+        // either capability for.
+        $systemcontext = context_system::instance();
+        foreach (get_archetype_roles('user') as $role) {
+            foreach (['mod/confsubmissions:submit', 'mod/confsubmissions:viewown'] as $capability) {
+                $isset = $DB->record_exists('role_capabilities', [
+                    'roleid'     => $role->id,
+                    'capability' => $capability,
+                    'contextid'  => $systemcontext->id,
+                ]);
+                if (!$isset) {
+                    assign_capability($capability, CAP_ALLOW, $role->id, $systemcontext->id);
+                }
+            }
+        }
+
+        upgrade_mod_savepoint(true, 2026102300, 'confsubmissions');
+    }
+
     return true;
 }

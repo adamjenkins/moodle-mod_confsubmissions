@@ -134,6 +134,38 @@ final class api_test extends advanced_testcase {
     }
 
     /**
+     * By default any authenticated user may submit and see their own submissions, even
+     * without a course enrolment, so can_edit_submission() lets such an owner edit; the
+     * guest account never holds :submit (core refuses write capabilities to guests).
+     */
+    public function test_authenticated_users_may_submit_by_default(): void {
+        $this->resetAfterTest();
+        global $DB;
+
+        $confsubmissions = $this->create_instance();
+        $cm = get_coursemodule_from_instance('confsubmissions', $confsubmissions->id);
+        $context = \context_module::instance($cm->id);
+
+        $notenrolled = $this->getDataGenerator()->create_user();
+        $this->assertTrue(has_capability('mod/confsubmissions:submit', $context, $notenrolled));
+        $this->assertTrue(has_capability('mod/confsubmissions:viewown', $context, $notenrolled));
+        $this->assertFalse(has_capability('mod/confsubmissions:submit', $context, guest_user()));
+
+        $submissionid = $DB->insert_record('confsubmissions_submission', (object) [
+            'confsubmissions' => $confsubmissions->id,
+            'userid'          => $notenrolled->id,
+            'title'           => 'Test submission',
+            'abstract'        => 'Abstract text',
+            'status'          => 'submitted',
+            'timecreated'     => time(),
+            'timemodified'    => time(),
+        ]);
+        $submission = api::get_submission($submissionid);
+
+        $this->assertTrue(api::can_edit_submission($submission, $context, (int) $notenrolled->id));
+    }
+
+    /**
      * add_track()/update_track() persist a valid colour/icon, expose them via
      * get_tracks(), and reject an invalid colour or an icon outside the curated
      * allow-list (Revision round 1, 2026-07-03).

@@ -64,8 +64,8 @@ class search_course_users extends external_api {
         $context = \context_module::instance($cm->id);
 
         self::validate_context($context);
-        // An editingteacher who holds mod/confsubmissions:editany (but not :submit, which
-        // is a student-only archetype) may edit any submission via edit.php, including its
+        // An organiser who holds mod/confsubmissions:editany but not :submit (a site that has
+        // taken :submit away from authenticated users) may edit any submission via edit.php, including its
         // speakers, so the speaker-picker autocomplete they rely on must accept either
         // capability -- otherwise the editany edit flow can display a submission's existing
         // speakers but never search for a new one.

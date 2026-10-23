@@ -13,6 +13,11 @@
 
 ### Changed
 
+- `mod/confsubmissions:submit` and `mod/confsubmissions:viewown` are now allowed for the
+  authenticated user archetype as well as student, so any logged-in user can submit; guests
+  still cannot, as core refuses write capabilities to the guest account. The upgrade step
+  (2026102300) grants both to existing authenticated-user roles that have no system-level setting
+  for them yet.
 - Colours follow the Moodle Design System tokens, falling back to the Bootstrap variables and then
   the previous colours, so its styles follow Moodle 5.3's dark colour mode while Moodle 5.2 looks
   unchanged.
