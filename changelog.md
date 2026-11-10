@@ -1,5 +1,58 @@
 # Changelog
 
+## [0.1.4] - 2026-11-10
+
+### Changed
+
+- `mod/confsubmissions:editany` now carries `RISK_PERSONAL` as well as `RISK_DATALOSS`: editing
+  another user's submission shows its speakers' email addresses and field answers.
+- The privacy provider declares `statusbeforewithdraw` in the `confsubmissions_submission`
+  metadata (new string `privacy:metadata:confsubmissions_submission:statusbeforewithdraw`), and
+  the export of each owned submission adds `statusbeforewithdraw`, `track` (the track name) and
+  `submissiontype` (the submission type name).
+- The backup now includes `statusbeforewithdraw` on each submission; a backup made by an older
+  version restores it as null, which Unwithdraw treats as `submitted`.
+
+### Fixed
+
+- Course reset with a start-date shift and restore with a date offset now move the disabled
+  preferred days (the `disableddates` JSON) and each submission's preferred days
+  (`confsubmissions_datepref.prefdate`) with the conference dates. The new `api::shift_day()`
+  rounds the offset to whole days and returns the local midnight of the day it lands on, so a
+  shift across a DST change does not land on 23:00 of the previous day; the new
+  `api::shift_disabled_dates()` applies it to every entry, keeping its reason. Previously restore
+  left the disabled days unshifted and moved preferred days by raw seconds, and reset moved
+  neither.
+- Withdrawing an already-withdrawn submission is refused in `view.php` (new string
+  `error:alreadywithdrawn`), and `api::set_status()` returns without changes for a repeat
+  withdraw, so `statusbeforewithdraw` is not overwritten with `withdrawn` and the organisers are
+  not notified again.
+
+### Security
+
+- The speaker search (`search_course_users` external function) lists only active enrolments, and
+  a caller who cannot view the participant list (`moodle/course:viewparticipants` or
+  `moodle/course:enrolreview` in the course, `moodle/site:viewparticipants` for a front-page
+  instance) is only offered themselves. Previously a front-page instance, where every account
+  counts as enrolled, let a submitter search all site users. The new
+  `api::can_list_participants()` and `api::can_attach_speaker()` hold the rule, and
+  `submission_form::validation()` applies it to each account-linked speaker, keeping speakers
+  already on the submission being edited.
+- Organiser-disabled preferred days are rejected by `submission_form::validation()` (new string
+  `error:preferreddatedisabled`) and dropped in `edit.php` before saving, unless the form shows
+  all days; previously only the disabled checkbox in the browser prevented them.
+- Restore validates values from the backup file: a track colour that is not a 6-digit hex colour
+  and an icon not in `confsubmissions_track_icon_keys()` become null, a field type not in
+  `confsubmissions_field_types()` becomes `text`, a submission status not in
+  `api::VALID_STATUSES` becomes `submitted`, `statusbeforewithdraw` is kept only on a withdrawn
+  submission with a valid non-withdrawn value, and a submission type duration is at least 1
+  minute.
+- `tracks.php` re-checks the stored colour with the new `api::is_valid_colour()` before writing
+  it into the swatch's inline style.
+
+New and extended PHPUnit tests cover the new API helpers, restore, the speaker search, the
+submission form validation, course reset and the privacy provider.
+
 ## [0.1.3] - 2026-10-21
 
 ### Added
