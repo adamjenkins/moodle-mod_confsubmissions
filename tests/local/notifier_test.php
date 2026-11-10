@@ -53,7 +53,7 @@ final class notifier_test extends advanced_testcase {
 
         $course = $this->getDataGenerator()->create_course();
         $confsubmissions = $this->getDataGenerator()->create_module('confsubmissions', ['course' => $course->id]);
-        // notificationsenabled defaults to 0 (2026-07-09) -- explicitly enable it since
+        // The notificationsenabled setting defaults to 0 (2026-07-09) -- explicitly enable it since
         // this test exercises actual sending.
         $DB->set_field('confsubmissions', 'notificationsenabled', 1, ['id' => $confsubmissions->id]);
         $speaker = $this->getDataGenerator()->create_user();
@@ -79,7 +79,7 @@ final class notifier_test extends advanced_testcase {
         $this->assertCount(1, $messages);
         $message = reset($messages);
         $this->assertSame((int) $speaker->id, (int) $message->useridto);
-        // fullmessage is html_to_text()'s word-wrapped plaintext fallback -- its wrap
+        // The fullmessage field is html_to_text()'s word-wrapped plaintext fallback -- its wrap
         // column depends on the length of the preceding "Hello <fullname>," text, which
         // varies with the generator's randomly-assigned user name, so a wrap can land
         // inside the asserted phrase. fullmessagehtml is the actual unwrapped body.
@@ -96,7 +96,7 @@ final class notifier_test extends advanced_testcase {
 
         $course = $this->getDataGenerator()->create_course();
         $confsubmissions = $this->getDataGenerator()->create_module('confsubmissions', ['course' => $course->id]);
-        // notificationsenabled defaults to 0 (2026-07-09) -- explicitly enable it since
+        // The notificationsenabled setting defaults to 0 (2026-07-09) -- explicitly enable it since
         // this test exercises actual sending.
         $DB->set_field('confsubmissions', 'notificationsenabled', 1, ['id' => $confsubmissions->id]);
         $speaker = $this->getDataGenerator()->create_user();

@@ -59,7 +59,7 @@ if ($submissionid) {
     if (!api::can_edit_submission($submission, $context)) {
         throw new \moodle_exception('error:notowner', 'mod_confsubmissions');
     }
-    // can_edit_submission() already folds in the owner's 'submit' check (an owner
+    // The can_edit_submission() check already folds in the owner's 'submit' check (an owner
     // whose 'submit' capability has since been revoked returns false from it, same
     // as before -- just via the generic 'error:notowner' message now instead of
     // require_capability()'s own exception, since that separate call is redundant
@@ -202,9 +202,15 @@ if ($mform && $mform->is_cancelled()) {
     // submission_form::extract_preferred_dates()'s docblock.
     $conferencedays = api::get_conference_days($confsubmissions);
     if (!empty($confsubmissions->offerpreferreddates) && $conferencedays) {
+        // A regular submitter can never prefer an organiser-disabled day: the form
+        // greys the checkbox out and validation() rejects it, and it is dropped here
+        // too (2026-10-28 audit F3).
+        $selectabledays = empty($customdata['showalldays'])
+            ? array_values(array_diff($conferencedays, api::get_disabled_dates($confsubmissions)))
+            : $conferencedays;
         api::sync_date_preferences(
             $newsubmissionid,
-            submission_form::extract_preferred_dates($data, $conferencedays)
+            submission_form::extract_preferred_dates($data, $selectabledays)
         );
     }
 

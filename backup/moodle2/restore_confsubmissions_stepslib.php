@@ -22,6 +22,11 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+defined('MOODLE_INTERNAL') || die();
+
+// Needed for the track icon keys and the field types.
+require_once(__DIR__ . '/../../lib.php');
+
 /**
  * Structure step to restore one confsubmissions activity.
  *
@@ -90,14 +95,8 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
         $data->timeclose = $this->apply_date_offset($data->timeclose);
         $data->conferencestart = $this->apply_date_offset($data->conferencestart);
         $data->conferenceend = $this->apply_date_offset($data->conferenceend);
-        // Disableddates (a JSON array of {date, reason} objects embedded in a text
-        // field since version 2026070800 -- previously a comma-separated timestamp
-        // list) is deliberately NOT date-offset here -- unlike the plain timestamp
-        // columns above, shifting embedded values inside a text blob is not a
-        // pattern any core activity does either; a restored instance keeps its
-        // original disabled-day timestamps, which may now fall outside its (offset)
-        // conference date range and simply have no effect until an organiser
-        // revisits the setting.
+        // Disableddates is a JSON array of {date, reason} objects embedded in a text
+        // field since version 2026070800 (previously a comma-separated timestamp list).
         //
         // A backup made by a pre-2026070800 version carries the OLD comma-separated
         // format, which current code silently parses as "no disabled dates" -- so it
@@ -111,6 +110,15 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
                 $olddates
             ));
         }
+
+        // Each disabled day moves with the conference dates above, so it still matches
+        // a day of the restored instance's (offset) conference range (2026-10-28 audit
+        // F5). apply_date_offset() adds one constant offset per restore; it is read off
+        // a dummy timestamp because it leaves 0 unchanged.
+        $data->disableddates = \mod_confsubmissions\api::shift_disabled_dates(
+            $data->disableddates ?? null,
+            (int) $this->apply_date_offset(1) - 1
+        );
 
         $newitemid = $DB->insert_record('confsubmissions', $data);
         $this->apply_activity_instance($newitemid);
@@ -130,6 +138,16 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
         $oldid = $data->id;
         $data->confsubmissions = $this->get_new_parentid('confsubmissions');
 
+        // A backup file is untrusted input: apply the same allowlists api::add_track()
+        // enforces, since tracks.php puts the colour into an inline style (2026-10-28
+        // audit F2). An invalid value is dropped rather than failing the restore.
+        if (!\mod_confsubmissions\api::is_valid_colour($data->colour ?? null)) {
+            $data->colour = null;
+        }
+        if (empty($data->icon) || !in_array($data->icon, confsubmissions_track_icon_keys(), true)) {
+            $data->icon = null;
+        }
+
         $newitemid = $DB->insert_record('confsubmissions_track', $data);
         $this->set_mapping('confsubmissions_track', $oldid, $newitemid);
     }
@@ -147,6 +165,8 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
         $data = (object) $data;
         $oldid = $data->id;
         $data->confsubmissions = $this->get_new_parentid('confsubmissions');
+        // Same rule as api::validate_duration(): a positive whole number of minutes.
+        $data->durationminutes = max(1, (int) ($data->durationminutes ?? 0));
 
         $newitemid = $DB->insert_record('confsubmissions_submissiontype', $data);
         $this->set_mapping('confsubmissions_submissiontype', $oldid, $newitemid);
@@ -165,6 +185,10 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
         $data = (object) $data;
         $oldid = $data->id;
         $data->confsubmissions = $this->get_new_parentid('confsubmissions');
+        // Same allowlist as api::add_field(); an unknown type falls back to plain text.
+        if (!in_array($data->type ?? '', confsubmissions_field_types(), true)) {
+            $data->type = 'text';
+        }
 
         $newitemid = $DB->insert_record('confsubmissions_field', $data);
         $this->set_mapping('confsubmissions_field', $oldid, $newitemid);
@@ -208,6 +232,19 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
         $data->submissiontypeid = !empty($data->submissiontypeid)
             ? ($this->get_mappingid('confsubmissions_submissiontype', $data->submissiontypeid) ?: null)
             : null;
+
+        // Status values from the backup file are checked against api::VALID_STATUSES
+        // like api::set_status() does (2026-10-28 audit F2). statusbeforewithdraw
+        // (backed up since 2026-11-10, audit F6) is only meaningful on a withdrawn row
+        // and can never itself be 'withdrawn'; an older backup without it restores null,
+        // which Unwithdraw treats as 'submitted'.
+        $validstatuses = \mod_confsubmissions\api::VALID_STATUSES;
+        if (!in_array($data->status ?? '', $validstatuses, true)) {
+            $data->status = 'submitted';
+        }
+        $before = $data->statusbeforewithdraw ?? null;
+        $data->statusbeforewithdraw = ($data->status === 'withdrawn' && in_array($before, $validstatuses, true)
+            && $before !== 'withdrawn') ? $before : null;
 
         $newitemid = $DB->insert_record('confsubmissions_submission', $data);
         $this->set_mapping('confsubmissions_submission', $oldid, $newitemid);
@@ -264,7 +301,12 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
 
         $data = (object) $data;
         $data->submissionid = $this->get_new_parentid('confsubmissions_submission');
-        $data->prefdate = $this->apply_date_offset($data->prefdate);
+        // Moved like the conference days and disabled days (api::shift_day(): whole
+        // days, DST-safe), so a kept preference still matches a restored conference day.
+        $data->prefdate = \mod_confsubmissions\api::shift_day(
+            (int) $data->prefdate,
+            (int) $this->apply_date_offset(1) - 1
+        );
 
         $DB->insert_record('confsubmissions_datepref', $data);
     }

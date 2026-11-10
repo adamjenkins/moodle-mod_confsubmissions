@@ -105,6 +105,11 @@ if ($withdrawid) {
         throw new \moodle_exception('error:notowner', 'mod_confsubmissions');
     }
     require_capability('mod/confsubmissions:submit', $context);
+    // The UI hides Withdraw on a withdrawn row; a replayed URL must not withdraw it
+    // again (2026-10-28 audit F4, mirrors the unwithdraw check below).
+    if ($submission->status === 'withdrawn') {
+        throw new \moodle_exception('error:alreadywithdrawn', 'mod_confsubmissions');
+    }
 
     if (!$confirm) {
         echo $OUTPUT->header();

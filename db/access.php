@@ -117,8 +117,10 @@ $capabilities = [
     // able to edit any submission... from the list view". Deliberately distinct from
     // deleteany (manager-only per 2026-07-05 feedback): editing is judged lower-risk
     // than permanent deletion, so editingteacher is included here.
+    // RISK_PERSONAL (2026-10-28 audit F7): editing another user's submission shows its
+    // speakers' email addresses and field answers.
     'mod/confsubmissions:editany' => [
-        'riskbitmask'  => RISK_DATALOSS,
+        'riskbitmask'  => RISK_DATALOSS | RISK_PERSONAL,
         'captype'      => 'write',
         'contextlevel' => CONTEXT_MODULE,
         'archetypes'   => [

@@ -128,6 +128,118 @@ final class restore_confsubmissions_test extends \restore_date_testcase {
     }
 
     /**
+     * A restore with a date offset moves the disabled days and preferred days with the
+     * conference dates (2026-10-28 audit F5), and a withdrawn submission keeps the
+     * status it had before it was withdrawn (audit F6).
+     */
+    public function test_restore_shifts_disabled_days_and_keeps_statusbeforewithdraw(): void {
+        global $DB;
+        $this->setTimezone('UTC');
+
+        [$course, $confsubmissions] = $this->create_course_and_module('confsubmissions', [
+            'conferencestart' => $this->startdate,
+            'conferenceend' => $this->startdate + (3 * DAYSECS),
+            'offerpreferreddates' => 1,
+        ]);
+        $day2 = $this->startdate + DAYSECS;
+        $day3 = $this->startdate + (2 * DAYSECS);
+        \mod_confsubmissions\api::set_disabled_dates((int) $confsubmissions->id, [$day2 => 'Excursion']);
+
+        $submitter = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $submissionid = (int) $DB->insert_record('confsubmissions_submission', (object) [
+            'confsubmissions' => $confsubmissions->id,
+            'userid'          => $submitter->id,
+            'title'           => 'Withdrawn talk',
+            'abstract'        => 'Abstract text',
+            'status'          => 'accepted',
+            'timecreated'     => time(),
+            'timemodified'    => time(),
+        ]);
+        \mod_confsubmissions\api::sync_date_preferences($submissionid, [$day3]);
+        \mod_confsubmissions\api::set_status($submissionid, 'withdrawn');
+
+        $newcourseid = $this->backup_and_restore($course);
+        $diff = $this->get_diff();
+
+        $newinstance = $DB->get_record('confsubmissions', ['course' => $newcourseid], '*', MUST_EXIST);
+        $this->assertSame([$day2 + $diff], \mod_confsubmissions\api::get_disabled_dates($newinstance));
+        $this->assertSame(
+            [$day2 + $diff => 'Excursion'],
+            \mod_confsubmissions\api::get_disabled_date_reasons($newinstance)
+        );
+        // The shifted disabled day is one of the restored instance's conference days.
+        $this->assertContains($day2 + $diff, \mod_confsubmissions\api::get_conference_days($newinstance));
+
+        $newsubmission = $DB->get_record('confsubmissions_submission', ['confsubmissions' => $newinstance->id], '*', MUST_EXIST);
+        $this->assertSame('withdrawn', $newsubmission->status);
+        $this->assertSame('accepted', $newsubmission->statusbeforewithdraw);
+        $this->assertSame([$day3 + $diff], \mod_confsubmissions\api::get_date_preferences((int) $newsubmission->id));
+    }
+
+    /**
+     * Values a crafted backup could carry past the api allowlists are cleaned on
+     * restore (2026-10-28 audit F2): a track colour that is not a hex colour, an
+     * unknown icon, field type or status, and a non-positive duration.
+     */
+    public function test_restore_cleans_values_outside_the_allowlists(): void {
+        global $DB;
+
+        [$course, $confsubmissions] = $this->create_course_and_module('confsubmissions');
+        // Written straight to the DB, bypassing api validation, to stand in for a
+        // hand-edited backup file.
+        $DB->insert_record('confsubmissions_track', (object) [
+            'confsubmissions' => $confsubmissions->id,
+            'name'            => 'Crafted',
+            'sortorder'       => 0,
+            // The column is char(7), so this is the longest declaration that fits.
+            'colour'          => 'red;x:1',
+            'icon'            => 'not-an-icon',
+        ]);
+        $DB->insert_record('confsubmissions_submissiontype', (object) [
+            'confsubmissions' => $confsubmissions->id,
+            'name'            => 'Crafted type',
+            'durationminutes' => -5,
+            'sortorder'       => 0,
+        ]);
+        $DB->insert_record('confsubmissions_field', (object) [
+            'confsubmissions' => $confsubmissions->id,
+            'name'            => 'Crafted field',
+            'type'            => 'script',
+            'options'         => null,
+            'required'        => 0,
+            'sortorder'       => 0,
+        ]);
+        $submitter = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $DB->insert_record('confsubmissions_submission', (object) [
+            'confsubmissions' => $confsubmissions->id,
+            'userid'          => $submitter->id,
+            'title'           => 'Crafted talk',
+            'abstract'        => 'Abstract text',
+            'status'          => 'bogus',
+            'statusbeforewithdraw' => 'accepted',
+            'timecreated'     => time(),
+            'timemodified'    => time(),
+        ]);
+
+        $newcourseid = $this->backup_and_restore($course);
+        $newinstance = $DB->get_record('confsubmissions', ['course' => $newcourseid], '*', MUST_EXIST);
+
+        $track = $DB->get_record('confsubmissions_track', ['confsubmissions' => $newinstance->id], '*', MUST_EXIST);
+        $this->assertNull($track->colour);
+        $this->assertNull($track->icon);
+
+        $type = $DB->get_record('confsubmissions_submissiontype', ['confsubmissions' => $newinstance->id], '*', MUST_EXIST);
+        $this->assertSame(1, (int) $type->durationminutes);
+
+        $field = $DB->get_record('confsubmissions_field', ['confsubmissions' => $newinstance->id], '*', MUST_EXIST);
+        $this->assertSame('text', $field->type);
+
+        $submission = $DB->get_record('confsubmissions_submission', ['confsubmissions' => $newinstance->id], '*', MUST_EXIST);
+        $this->assertSame('submitted', $submission->status);
+        $this->assertNull($submission->statusbeforewithdraw);
+    }
+
+    /**
      * Instance configuration (tracks, submission types, optional fields) is included
      * in the backup even when 'userinfo' is off -- only submissions (and everything
      * attached to one) are gated on that setting.

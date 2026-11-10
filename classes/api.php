@@ -133,6 +133,13 @@ class api {
         ];
         if ($status === 'withdrawn') {
             $current = $DB->get_field('confsubmissions_submission', 'status', ['id' => $submissionid], MUST_EXIST);
+            if ($current === 'withdrawn') {
+                // Already withdrawn (a replayed withdraw URL, 2026-10-28 audit F4): a second
+                // withdraw must not overwrite statusbeforewithdraw with 'withdrawn' (which
+                // would erase the organiser's earlier accepted/rejected decision for
+                // Unwithdraw) nor re-notify the organisers.
+                return;
+            }
             $update->statusbeforewithdraw = $current;
         } else {
             $update->statusbeforewithdraw = null;
@@ -373,9 +380,21 @@ class api {
             return;
         }
 
-        if (!preg_match('/^#[0-9a-fA-F]{6}$/', $colour)) {
+        if (!self::is_valid_colour($colour)) {
             throw new \invalid_parameter_exception(get_string('error:invalidcolour', 'mod_confsubmissions'));
         }
+    }
+
+    /**
+     * Whether a value is a 6-digit hex colour (e.g. #3366cc). Shared by validate_colour(),
+     * the restore step (which must not trust a backup file's colour) and tracks.php,
+     * which re-checks at the inline-style sink (2026-10-28 audit F2).
+     *
+     * @param string|null $colour
+     * @return bool
+     */
+    public static function is_valid_colour(?string $colour): bool {
+        return $colour !== null && preg_match('/^#[0-9a-fA-F]{6}$/', $colour) === 1;
     }
 
     /**
@@ -920,6 +939,104 @@ class api {
         ksort($entries);
 
         return $entries;
+    }
+
+    /**
+     * Moves a stored local-midnight day timestamp by a restore/reset date offset.
+     *
+     * Restore's apply_date_offset() and reset's timeshift move by fixed seconds, so a
+     * shift across a DST change would land a midnight at 23:00 the day before. The
+     * offset is therefore rounded to whole days and applied from the day's noon, and
+     * the result is the local midnight of the day it lands on.
+     *
+     * @param int $day A local-midnight timestamp
+     * @param int $offset The offset in seconds
+     * @return int The shifted local-midnight timestamp
+     */
+    public static function shift_day(int $day, int $offset): int {
+        if ($offset === 0 || $day <= 0) {
+            return $day;
+        }
+        $wholedays = (int) round($offset / DAYSECS);
+        return usergetmidnight($day + (12 * HOURSECS) + ($wholedays * DAYSECS));
+    }
+
+    /**
+     * Shifts every date in a confsubmissions.disableddates JSON value by a restore/reset
+     * date offset (see shift_day()), keeping each entry's reason. Used by the restore
+     * step and confsubmissions_reset_userdata() so a restored or reset instance's
+     * disabled days still match its shifted conference range (2026-10-28 audit F5).
+     *
+     * @param string|null $disableddates The stored JSON value (null or '' for none)
+     * @param int $offset The offset in seconds
+     * @return string|null The re-encoded value; the input unchanged when empty, not
+     *     valid JSON, or the offset is 0
+     */
+    public static function shift_disabled_dates(?string $disableddates, int $offset): ?string {
+        if ($offset === 0 || $disableddates === null || trim($disableddates) === '') {
+            return $disableddates;
+        }
+
+        $decoded = json_decode($disableddates, true);
+        if (!is_array($decoded)) {
+            return $disableddates;
+        }
+
+        $entries = [];
+        foreach ($decoded as $entry) {
+            if (!is_array($entry) || !isset($entry['date'])) {
+                continue;
+            }
+            $entries[] = [
+                'date'   => self::shift_day((int) $entry['date'], $offset),
+                'reason' => (string) ($entry['reason'] ?? ''),
+            ];
+        }
+
+        return $entries ? json_encode($entries) : null;
+    }
+
+    /**
+     * Whether $userid may be attached to a submission in $context as an account-linked
+     * speaker, and so be listed by the speaker search (2026-10-28 audit F1).
+     *
+     * The user must hold an ACTIVE enrolment (suspended or ended enrolments are not
+     * offered). Anyone other than the current user is only accepted from a caller who
+     * may view the participant list (see can_list_participants()); on the site front
+     * page core treats every account as enrolled, so that check is what stops a
+     * front-page instance exposing every site user.
+     *
+     * @param \context_module $context The confsubmissions module context
+     * @param int $userid The candidate speaker
+     * @return bool
+     */
+    public static function can_attach_speaker(\context_module $context, int $userid): bool {
+        global $USER;
+
+        if (!is_enrolled($context, $userid, '', true)) {
+            return false;
+        }
+        if ($userid === (int) $USER->id) {
+            return true;
+        }
+        return self::can_list_participants($context);
+    }
+
+    /**
+     * Whether the current user may see the other participants of the course a module
+     * context belongs to: the rule core's participants page applies
+     * (course_can_view_participants()), with moodle/site:viewparticipants in the system
+     * context for the site front page.
+     *
+     * @param \context_module $context The confsubmissions module context
+     * @return bool
+     */
+    public static function can_list_participants(\context_module $context): bool {
+        $coursecontext = $context->get_course_context();
+        if ((int) $coursecontext->instanceid === (int) SITEID) {
+            return has_capability('moodle/site:viewparticipants', \context_system::instance());
+        }
+        return has_any_capability(['moodle/course:viewparticipants', 'moodle/course:enrolreview'], $coursecontext);
     }
 
     /**

@@ -120,7 +120,7 @@ class submission_detail implements renderable, templatable {
         }
 
         return [
-            // format_string() already HTML-escapes by default (e.g. '&' -> '&amp;'); the
+            // The format_string() call already HTML-escapes by default (e.g. '&' -> '&amp;'); the
             // template outputs both of these unescaped ({{{...}}}, not {{...}}), matching
             // 'abstract' below -- otherwise Mustache's own default auto-escaping runs a
             // SECOND time on top of format_string()'s, turning '&amp;' into '&amp;amp;'

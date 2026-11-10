@@ -26,9 +26,10 @@ use core_external\external_value;
  * AJAX-only external function backing the speaker-picker autocomplete
  * (amd/src/speaker_selector.js) in the submission form.
  *
- * Scoped to users enrolled in the submission's course only, and requires
- * mod/confsubmissions:submit so only presenters (not arbitrary logged-in
- * users) can enumerate course participants through this endpoint.
+ * Scoped to users actively enrolled in the submission's course only, and requires
+ * mod/confsubmissions:submit (or :editany) so only presenters (not arbitrary
+ * logged-in users) can search course participants through this endpoint; a caller
+ * who may not view the participant list is only offered themselves.
  *
  * @package    mod_confsubmissions
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>
@@ -76,13 +77,19 @@ class search_course_users extends external_api {
             require_capability('mod/confsubmissions:submit', $context);
         }
 
-        global $DB;
+        global $DB, $USER;
 
         // The name match runs in SQL, selecting only id + name fields and capped at
         // MAX_RESULTS rows -- fetching every enrolled user's full record and
         // filtering in PHP made each autocomplete keystroke hydrate the whole
         // course enrolment (u.* includes the password hash) on large sites.
-        [$enrolsql, $enrolparams] = get_enrolled_sql($context);
+        //
+        // Active enrolments only (suspended or ended enrolments are not offered), and a
+        // caller who may not view the participant list -- including any non-manager on a
+        // site front-page instance, where core counts every account as enrolled -- is
+        // only offered themselves (2026-10-28 audit F1). This is the same rule
+        // api::can_attach_speaker() applies when the form is submitted.
+        [$enrolsql, $enrolparams] = get_enrolled_sql($context, '', 0, true);
         $namefields = implode(', ', array_map(
             static fn(string $field): string => 'u.' . $field,
             array_merge(['id'], \core_user\fields::for_name()->get_required_fields())
@@ -91,6 +98,10 @@ class search_course_users extends external_api {
         $query = trim($params['query']);
         $wheres = ['u.deleted = 0'];
         $sqlparams = $enrolparams;
+        if (!\mod_confsubmissions\api::can_list_participants($context)) {
+            $wheres[] = 'u.id = :selfid';
+            $sqlparams['selfid'] = (int) $USER->id;
+        }
         if ($query !== '') {
             $wheres[] = $DB->sql_like($DB->sql_fullname('u.firstname', 'u.lastname'), ':search', false);
             $sqlparams['search'] = '%' . $DB->sql_like_escape($query) . '%';

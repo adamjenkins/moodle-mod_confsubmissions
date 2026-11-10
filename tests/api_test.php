@@ -691,4 +691,136 @@ final class api_test extends advanced_testcase {
         $this->expectException(\invalid_parameter_exception::class);
         api::update_field($fieldid, 'Notes', 'date', null, false);
     }
+
+    /**
+     * Withdrawing an already-withdrawn submission (a replayed withdraw URL) changes
+     * nothing: statusbeforewithdraw keeps the organiser's earlier decision and the
+     * organisers are not notified again (2026-10-28 audit F4).
+     */
+    public function test_set_status_withdraw_twice_is_a_no_op(): void {
+        $this->resetAfterTest();
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course();
+        $confsubmissions = $this->getDataGenerator()->create_module('confsubmissions', ['course' => $course->id]);
+        $DB->set_field('confsubmissions', 'notificationsenabled', 1, ['id' => $confsubmissions->id]);
+        $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $submitter = $this->getDataGenerator()->create_and_enrol($course, 'student');
+
+        $submissionid = (int) $DB->insert_record('confsubmissions_submission', (object) [
+            'confsubmissions' => $confsubmissions->id,
+            'userid'          => $submitter->id,
+            'title'           => 'Accepted talk',
+            'abstract'        => 'Abstract text',
+            'status'          => 'accepted',
+            'timecreated'     => time(),
+            'timemodified'    => time(),
+        ]);
+
+        $sink = $this->redirectMessages();
+        api::set_status($submissionid, 'withdrawn');
+        api::set_status($submissionid, 'withdrawn');
+        $messages = $sink->get_messages_by_component_and_type('mod_confsubmissions', 'submissionwithdrawn');
+        $sink->close();
+
+        $this->assertCount(1, $messages);
+        $submission = $DB->get_record('confsubmissions_submission', ['id' => $submissionid], '*', MUST_EXIST);
+        $this->assertSame('withdrawn', $submission->status);
+        $this->assertSame('accepted', $submission->statusbeforewithdraw);
+    }
+
+    /**
+     * shift_day() moves a local midnight by whole days, landing on the target day's
+     * local midnight even when the shift crosses a DST change; shift_disabled_dates()
+     * applies it to every entry, keeps reasons, and leaves empty or malformed values
+     * alone (2026-10-28 audit F5).
+     */
+    public function test_shift_day_and_disabled_dates(): void {
+        $this->resetAfterTest();
+        $this->setTimezone('Europe/London');
+
+        $london = new \DateTimeZone('Europe/London');
+        $mar20 = (new \DateTimeImmutable('2026-03-20 00:00', $london))->getTimestamp();
+        $apr3 = (new \DateTimeImmutable('2026-04-03 00:00', $london))->getTimestamp();
+        $mar21 = (new \DateTimeImmutable('2026-03-21 00:00', $london))->getTimestamp();
+        $apr4 = (new \DateTimeImmutable('2026-04-04 00:00', $london))->getTimestamp();
+
+        // Fourteen days in fixed seconds: across the 29 March change a raw addition
+        // would land at 01:00 BST.
+        $this->assertSame($apr3, api::shift_day($mar20, 14 * DAYSECS));
+        // An offset one hour short of whole days (two midnights across DST) still
+        // rounds to the same fourteen days.
+        $this->assertSame($apr3, api::shift_day($mar20, 14 * DAYSECS - HOURSECS));
+        $this->assertSame($mar20, api::shift_day($apr3, -14 * DAYSECS));
+        $this->assertSame($mar20, api::shift_day($mar20, 0));
+
+        $json = json_encode([
+            ['date' => $mar20, 'reason' => 'Opening ceremony'],
+            ['date' => $mar21, 'reason' => ''],
+        ]);
+        $shifted = json_decode(api::shift_disabled_dates($json, 14 * DAYSECS), true);
+        $this->assertSame([
+            ['date' => $apr3, 'reason' => 'Opening ceremony'],
+            ['date' => $apr4, 'reason' => ''],
+        ], $shifted);
+
+        $this->assertNull(api::shift_disabled_dates(null, DAYSECS));
+        $this->assertSame('', api::shift_disabled_dates('', DAYSECS));
+        $this->assertSame('not json', api::shift_disabled_dates('not json', DAYSECS));
+        $this->assertSame($json, api::shift_disabled_dates($json, 0));
+    }
+
+    /**
+     * can_attach_speaker() accepts only actively enrolled users, and other users only
+     * from a caller who may view participants; on a front-page instance an ordinary
+     * user may only name themselves (2026-10-28 audit F1).
+     */
+    public function test_can_attach_speaker(): void {
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $instance = $this->getDataGenerator()->create_module('confsubmissions', ['course' => $course->id]);
+        $context = \context_module::instance($instance->cmid);
+
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $other = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $suspended = $this->getDataGenerator()->create_and_enrol(
+            $course,
+            'student',
+            null,
+            'manual',
+            0,
+            0,
+            ENROL_USER_SUSPENDED
+        );
+        $outsider = $this->getDataGenerator()->create_user();
+
+        $this->setUser($student);
+        $this->assertTrue(api::can_attach_speaker($context, (int) $student->id));
+        // Students hold moodle/course:viewparticipants by default.
+        $this->assertTrue(api::can_attach_speaker($context, (int) $other->id));
+        $this->assertFalse(api::can_attach_speaker($context, (int) $suspended->id));
+        $this->assertFalse(api::can_attach_speaker($context, (int) $outsider->id));
+
+        $frontpage = $this->getDataGenerator()->create_module('confsubmissions', ['course' => SITEID]);
+        $frontcontext = \context_module::instance($frontpage->cmid);
+        $this->setUser($outsider);
+        $this->assertTrue(api::can_attach_speaker($frontcontext, (int) $outsider->id));
+        $this->assertFalse(api::can_attach_speaker($frontcontext, (int) $student->id));
+
+        $this->setAdminUser();
+        $this->assertTrue(api::can_attach_speaker($frontcontext, (int) $student->id));
+    }
+
+    /**
+     * is_valid_colour() accepts only a 6-digit hex colour.
+     */
+    public function test_is_valid_colour(): void {
+        $this->assertTrue(api::is_valid_colour('#3366cc'));
+        $this->assertTrue(api::is_valid_colour('#ABCDEF'));
+        $this->assertFalse(api::is_valid_colour(null));
+        $this->assertFalse(api::is_valid_colour(''));
+        $this->assertFalse(api::is_valid_colour('#fff'));
+        $this->assertFalse(api::is_valid_colour('#000;background-image:url(//x)'));
+    }
 }

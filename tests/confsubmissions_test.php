@@ -128,6 +128,53 @@ final class confsubmissions_test extends advanced_testcase {
     }
 
     /**
+     * A reset with a timeshift that keeps submissions moves the disabled days and the
+     * kept preferred days with the conference dates (2026-10-28 audit F5).
+     */
+    public function test_reset_timeshift_moves_disabled_and_preferred_days(): void {
+        $this->resetAfterTest();
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/confsubmissions/lib.php');
+        $this->setTimezone('UTC');
+
+        $start = strtotime('2026-09-03 00:00:00 UTC');
+        $course = $this->getDataGenerator()->create_course(['startdate' => $start]);
+        $confsubmissions = $this->getDataGenerator()->create_module('confsubmissions', [
+            'course'              => $course->id,
+            'conferencestart'     => $start,
+            'conferenceend'       => $start + (2 * DAYSECS),
+            'offerpreferreddates' => 1,
+        ]);
+        $day2 = $start + DAYSECS;
+        api::set_disabled_dates((int) $confsubmissions->id, [$day2 => 'Excursion']);
+
+        $speaker = $this->getDataGenerator()->create_user();
+        $submissionid = (int) $DB->insert_record('confsubmissions_submission', (object) [
+            'confsubmissions' => $confsubmissions->id,
+            'userid'          => $speaker->id,
+            'title'           => 'A Test Talk',
+            'abstract'        => 'Abstract text',
+            'status'          => 'submitted',
+            'timecreated'     => time(),
+            'timemodified'    => time(),
+        ]);
+        api::sync_date_preferences($submissionid, [$start]);
+
+        $shift = 7 * DAYSECS;
+        confsubmissions_reset_userdata((object) [
+            'courseid' => $course->id,
+            'reset_confsubmissions_submissions' => 0,
+            'timeshift' => $shift,
+        ]);
+
+        $instance = $DB->get_record('confsubmissions', ['id' => $confsubmissions->id], '*', MUST_EXIST);
+        $this->assertSame($start + $shift, (int) $instance->conferencestart);
+        $this->assertSame([$day2 + $shift => 'Excursion'], api::get_disabled_date_reasons($instance));
+        $this->assertContains($day2 + $shift, api::get_conference_days($instance));
+        $this->assertSame([$start + $shift], api::get_date_preferences($submissionid));
+    }
+
+    /**
      * confsubmissions_delete_instance() empties every child table for the instance --
      * including confsubmissions_datepref, which it previously leaked (a submitter's
      * preferred-day rows survived activity deletion as unreachable orphans; found

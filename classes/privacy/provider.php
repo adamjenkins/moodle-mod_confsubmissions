@@ -60,6 +60,7 @@ class provider implements
             'title'        => 'privacy:metadata:confsubmissions_submission:title',
             'abstract'     => 'privacy:metadata:confsubmissions_submission:abstract',
             'status'       => 'privacy:metadata:confsubmissions_submission:status',
+            'statusbeforewithdraw' => 'privacy:metadata:confsubmissions_submission:statusbeforewithdraw',
             'timecreated'  => 'privacy:metadata:confsubmissions_submission:timecreated',
             'timemodified' => 'privacy:metadata:confsubmissions_submission:timemodified',
         ], 'privacy:metadata:confsubmissions_submission');
@@ -173,6 +174,20 @@ class provider implements
                 '',
                 'id, name'
             );
+            // Track and submission type names, so the export says which were chosen
+            // (2026-10-28 audit F7) rather than leaving them out.
+            $tracknamesbyid = $DB->get_records_menu(
+                'confsubmissions_track',
+                ['confsubmissions' => $confsubmissions->id],
+                '',
+                'id, name'
+            );
+            $typenamesbyid = $DB->get_records_menu(
+                'confsubmissions_submissiontype',
+                ['confsubmissions' => $confsubmissions->id],
+                '',
+                'id, name'
+            );
 
             // Submissions owned by this user: export in full, including speakers and
             // optional-field answers attached to each one.
@@ -201,6 +216,11 @@ class provider implements
                     'title'        => $submission->title,
                     'abstract'     => $submission->abstract,
                     'status'       => $submission->status,
+                    'statusbeforewithdraw' => $submission->statusbeforewithdraw,
+                    'track'        => !empty($submission->trackid) ? ($tracknamesbyid[$submission->trackid] ?? null) : null,
+                    'submissiontype' => !empty($submission->submissiontypeid)
+                        ? ($typenamesbyid[$submission->submissiontypeid] ?? null)
+                        : null,
                     'timecreated'  => \core_privacy\local\request\transform::datetime($submission->timecreated),
                     'timemodified' => \core_privacy\local\request\transform::datetime($submission->timemodified),
                     'speakers'     => array_map(fn($sp) => (object) [

@@ -78,7 +78,7 @@ class backup_confsubmissions_activity_structure_step extends backup_activity_str
         $submissions = new backup_nested_element('submissions');
         $submission = new backup_nested_element('submission', ['id'], [
             'userid', 'title', 'abstract', 'trackid', 'submissiontypeid', 'status',
-            'timecreated', 'timemodified',
+            'statusbeforewithdraw', 'timecreated', 'timemodified',
         ]);
 
         $speakers = new backup_nested_element('speakers');

@@ -460,6 +460,26 @@ class submission_form extends \moodleform {
             $errors['abstract'] = get_string('error:abstracttoolong', 'mod_confsubmissions', $abstractviolation);
         }
 
+        // Organiser-disabled preferred days are rendered as disabled checkboxes for a
+        // regular submitter, which only the browser enforces (2026-10-28 audit F3): a
+        // crafted POST checking one is rejected here too. edit.php also drops such days
+        // before saving.
+        if (!empty($cs->offerpreferreddates) && empty($this->_customdata['showalldays'])) {
+            foreach (array_intersect($this->conferencedays, api::get_disabled_dates($cs)) as $day) {
+                if (!empty($data['preferreddates'][$day])) {
+                    $errors['preferreddates[' . $day . ']'] = get_string('error:preferreddatedisabled', 'mod_confsubmissions');
+                }
+            }
+        }
+
+        // Account-linked speakers already on the submission being edited.
+        $existingspeakerids = [];
+        foreach ($this->_customdata['speakers'] ?? [] as $existingspeaker) {
+            if (!empty($existingspeaker->userid)) {
+                $existingspeakerids[] = (int) $existingspeaker->userid;
+            }
+        }
+
         $speakercount = 0;
         $repeatcount = (int) ($data['speakerrepeats'] ?? 0);
 
@@ -487,11 +507,16 @@ class submission_form extends \moodleform {
                 }
             } else if (empty($data['speakeruserid'][$i])) {
                 $errors['speakeruserid[' . $i . ']'] = get_string('required');
-            } else if (!is_enrolled($context, (int) $data['speakeruserid'][$i])) {
-                // Guards against a crafted POST naming an arbitrary site user (not enrolled in
-                // this course) as a speaker, which would attach their real identity to this
-                // submission without their knowledge. The autocomplete only ever offers
-                // enrolled users, so a legitimate client never triggers this.
+            } else if (
+                !in_array((int) $data['speakeruserid'][$i], $existingspeakerids, true)
+                && !api::can_attach_speaker($context, (int) $data['speakeruserid'][$i])
+            ) {
+                // Guards against a crafted POST naming an arbitrary site user (not actively
+                // enrolled in this course, or not visible to this caller) as a speaker, which
+                // would attach their real identity to this submission and notify them. The
+                // autocomplete applies the same api::can_attach_speaker() rule, so a
+                // legitimate client never triggers this. A speaker already on the submission
+                // being edited is kept even if the editor could not have picked them.
                 $errors['speakeruserid[' . $i . ']'] = get_string('error:usernotenrolled', 'mod_confsubmissions');
             }
         }

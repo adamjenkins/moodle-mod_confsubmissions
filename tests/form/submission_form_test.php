@@ -205,6 +205,9 @@ final class submission_form_test extends advanced_testcase {
 
         $enrolled = $this->getDataGenerator()->create_and_enrol($course, 'student');
         $notenrolled = $this->getDataGenerator()->create_user();
+        // Speakers other than the current user are checked against the participant
+        // list the current user may see (api::can_attach_speaker()).
+        $this->setAdminUser();
 
         $form = new submission_form(null, [
             'cmid'            => $cm->id,
@@ -224,6 +227,115 @@ final class submission_form_test extends advanced_testcase {
         $data['speakeruserid'] = [0 => $notenrolled->id];
         $errors = $form->validation($data, []);
         $this->assertArrayHasKey('speakeruserid[0]', $errors);
+    }
+
+    /**
+     * A speaker with only a suspended enrolment is rejected (2026-10-28 audit F1), and a
+     * caller who may not view the participant list may name only themselves -- or keep
+     * a speaker already on the submission being edited.
+     */
+    public function test_speaker_userid_must_be_active_and_visible(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $instance = $this->getDataGenerator()->create_module('confsubmissions', [
+            'course'           => $course->id,
+            'titlemaxchars'    => 0,
+            'abstractmaxchars' => 0,
+        ]);
+        $cm = get_coursemodule_from_instance('confsubmissions', $instance->id);
+
+        $submitter = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $other = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $existing = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $suspended = $this->getDataGenerator()->create_and_enrol(
+            $course,
+            'student',
+            null,
+            'manual',
+            0,
+            0,
+            ENROL_USER_SUSPENDED
+        );
+
+        $data = [
+            'title' => 'Title', 'abstract' => 'Abstract', 'trackid' => 0,
+            'speakerrepeats' => 1,
+            'speakermanual'  => [0 => 0],
+            'speakeruserid'  => [0 => $suspended->id],
+        ];
+
+        // A caller who can view participants: active users pass, suspended do not.
+        $this->setAdminUser();
+        $form = new submission_form(null, [
+            'cmid' => $cm->id, 'confsubmissions' => $instance, 'speakers' => [],
+        ]);
+        $this->assertArrayHasKey('speakeruserid[0]', $form->validation($data, []));
+        $data['speakeruserid'] = [0 => $other->id];
+        $this->assertArrayNotHasKey('speakeruserid[0]', $form->validation($data, []));
+
+        // A student whose participant-list view is taken away.
+        $studentrole = $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
+        $coursecontext = \context_course::instance($course->id);
+        assign_capability('moodle/course:viewparticipants', CAP_PROHIBIT, $studentrole, $coursecontext->id, true);
+        $this->setUser($submitter);
+
+        $form = new submission_form(null, [
+            'cmid' => $cm->id,
+            'confsubmissions' => $instance,
+            'speakers' => [(object) ['userid' => $existing->id, 'name' => null, 'email' => null]],
+        ]);
+        $data['speakeruserid'] = [0 => $other->id];
+        $this->assertArrayHasKey('speakeruserid[0]', $form->validation($data, []));
+        $data['speakeruserid'] = [0 => $submitter->id];
+        $this->assertArrayNotHasKey('speakeruserid[0]', $form->validation($data, []));
+        $data['speakeruserid'] = [0 => $existing->id];
+        $this->assertArrayNotHasKey('speakeruserid[0]', $form->validation($data, []));
+    }
+
+    /**
+     * A crafted POST checking an organiser-disabled preferred day is rejected for a
+     * regular submitter (2026-10-28 audit F3), but accepted from a showalldays caller.
+     */
+    public function test_disabled_preferred_day_rejected_server_side(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $instance = $this->getDataGenerator()->create_module('confsubmissions', [
+            'course'              => $course->id,
+            'titlemaxchars'       => 0,
+            'abstractmaxchars'    => 0,
+            'conferencestart'     => strtotime('2026-09-03 09:00:00'),
+            'conferenceend'       => strtotime('2026-09-05 17:00:00'),
+            'offerpreferreddates' => 1,
+        ]);
+        $cm = get_coursemodule_from_instance('confsubmissions', $instance->id);
+
+        $day1 = usergetmidnight(strtotime('2026-09-03 09:00:00'));
+        $day2 = usergetmidnight(strtotime('2026-09-04 09:00:00'));
+        api::set_disabled_dates((int) $instance->id, [$day2 => '']);
+        $instance = $DB->get_record('confsubmissions', ['id' => $instance->id], '*', MUST_EXIST);
+
+        $data = $this->base_data('Title', 'Abstract');
+        $data['preferreddates'] = [$day1 => 1, $day2 => 1];
+
+        $regularform = new submission_form(null, [
+            'cmid' => $cm->id, 'confsubmissions' => $instance, 'speakers' => [],
+        ]);
+        $errors = $regularform->validation($data, []);
+        $this->assertArrayHasKey('preferreddates[' . $day2 . ']', $errors);
+        $this->assertArrayNotHasKey('preferreddates[' . $day1 . ']', $errors);
+
+        $data['preferreddates'] = [$day1 => 1, $day2 => 0];
+        $this->assertArrayNotHasKey('preferreddates[' . $day2 . ']', $regularform->validation($data, []));
+
+        $privilegedform = new submission_form(null, [
+            'cmid' => $cm->id, 'confsubmissions' => $instance, 'speakers' => [], 'showalldays' => true,
+        ]);
+        $data['preferreddates'] = [$day1 => 1, $day2 => 1];
+        $this->assertArrayNotHasKey('preferreddates[' . $day2 . ']', $privilegedform->validation($data, []));
     }
 
     /**
@@ -591,7 +703,7 @@ final class submission_form_test extends advanced_testcase {
         ]);
         $rhtml = $regularform->render();
         $this->assertStringContainsString('(Venue unavailable)', $rhtml);
-        // day3 is disabled but has no reason -- no bare "()" should appear for it.
+        // The day3 date is disabled but has no reason -- no bare "()" should appear for it.
         $this->assertStringNotContainsString('()', $rhtml);
 
         $privilegedform = new submission_form(null, [

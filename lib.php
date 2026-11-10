@@ -339,6 +339,37 @@ function confsubmissions_reset_userdata($data) {
             $data->timeshift,
             $data->courseid
         );
+
+        // The disabled days (JSON in a text column) and any preferred days kept on
+        // submissions move with the conference dates, as restore moves them, so they
+        // still match a day of the shifted conference range (2026-10-28 audit F5).
+        $instances = $DB->get_records('confsubmissions', ['course' => $data->courseid], '', 'id, disableddates');
+        foreach ($instances as $instance) {
+            $shifted = \mod_confsubmissions\api::shift_disabled_dates($instance->disableddates, (int) $data->timeshift);
+            if ($shifted !== $instance->disableddates) {
+                $DB->set_field('confsubmissions', 'disableddates', $shifted, ['id' => $instance->id]);
+            }
+        }
+        if ($instances) {
+            [$insql, $params] = $DB->get_in_or_equal(array_keys($instances), SQL_PARAMS_NAMED);
+            $prefs = $DB->get_recordset_sql(
+                "SELECT dp.id, dp.prefdate
+                   FROM {confsubmissions_datepref} dp
+                   JOIN {confsubmissions_submission} sub ON sub.id = dp.submissionid
+                  WHERE sub.confsubmissions $insql",
+                $params
+            );
+            foreach ($prefs as $pref) {
+                $DB->set_field(
+                    'confsubmissions_datepref',
+                    'prefdate',
+                    \mod_confsubmissions\api::shift_day((int) $pref->prefdate, (int) $data->timeshift),
+                    ['id' => $pref->id]
+                );
+            }
+            $prefs->close();
+        }
+
         $status[] = [
             'component' => $componentstr,
             'item' => get_string('date'),

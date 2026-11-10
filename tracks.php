@@ -141,10 +141,11 @@ if ($tracks) {
 
     foreach ($tracks as $track) {
         $swatch = '';
-        if (!empty($track->colour)) {
-            // The track's colour is validated (regex ^#[0-9a-fA-F]{6}$) by classes/api.php
-            // before ever being stored, so it is safe to interpolate directly into an
-            // inline style.
+        if (\mod_confsubmissions\api::is_valid_colour($track->colour)) {
+            // Re-checked here at the sink (regex ^#[0-9a-fA-F]{6}$) rather than trusting
+            // the stored value: classes/api.php validates on write, but a restored backup
+            // or a sibling plugin's write may not have gone through it (2026-10-28 audit F2).
+            // Only a value that passes is interpolated into the inline style.
             $swatch = html_writer::tag('span', '', [
                 'class' => 'mod_confsubmissions-track-swatch',
                 'style' => 'display:inline-block;width:1em;height:1em;border-radius:2px;'
