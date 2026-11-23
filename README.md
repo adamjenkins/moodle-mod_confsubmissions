@@ -22,6 +22,8 @@ Add a **Conference Submissions** activity to open a call for abstracts. Presente
 - **Tracks & submission types** — tracks (with an optional colour and icon) categorise submissions for review and scheduling; submission types (e.g. Lightning Talk) each carry a default duration the scheduler reuses.
 - **Preferred dates** — optionally offer one checkbox per conference day; the scheduler's autoscheduler honours these. Specific days can be disabled for regular submitters, with an optional short reason shown in parentheses next to the greyed-out day.
 - **Withdraw & delete** — submitters can withdraw their own submission (reversible). An editing teacher with *Edit any submission* can Unwithdraw it, restoring whatever status (submitted/accepted/rejected) it held before being withdrawn — not simply resetting it to submitted. Managers can permanently delete any submission. An editing teacher with *Edit any submission* can also edit any submission, including its track, even after the call closes.
+- **Organiser overview** — *All submissions* opens with the total number of submissions and tables by track and by presentation type, each split by status. Each submission's page shows its presentation type.
+- **Long descriptions** — the activity description is folded to its first 10 lines with a *Show all* link on the submitter's pages, and is not repeated on the management pages.
 - **Notifications** — speakers are emailed when a submission is made and organisers when one is withdrawn; templates are editable and can be switched off per activity.
 - **Backup/restore & course reset** — fully supported. Configuration (tracks, types, fields, templates) survives a reset; submissions do not.
 

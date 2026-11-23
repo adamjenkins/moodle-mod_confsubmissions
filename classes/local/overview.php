@@ -33,7 +33,7 @@ class overview {
      *
      * @param int $instanceid The confsubmissions instance id
      * @param string $field 'trackid' or 'submissiontypeid'
-     * @return array<int, array<string, int>> group id (0 = none) => status => count
+     * @return array Group id (0 = none) => status => count
      */
     public static function counts(int $instanceid, string $field): array {
         global $DB;
@@ -59,8 +59,8 @@ class overview {
      * a row for submissions with none (or with a since-deleted group) when there are
      * any, and a total row.
      *
-     * @param array<int, array<string, int>> $counts From counts()
-     * @param array<int, string> $names Group id => display name (already formatted), in display order
+     * @param array $counts From counts(): group id => status => count
+     * @param array $names Group id => display name (already formatted), in display order
      * @param string $grouplabel The first column's heading
      * @param string $nonelabel The label for submissions with no group
      * @param string $caption The table caption
