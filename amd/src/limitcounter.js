@@ -20,9 +20,10 @@ import {getString} from 'core/str';
  * fields.
  *
  * Counting logic is UX-only here and must stay in sync with the authoritative
- * server-side check in \mod_confsubmissions\local\limits (chars: the raw
- * string length; words: the string trimmed then split on whitespace, empty
- * tokens discarded).
+ * server-side check in \mod_confsubmissions\local\limits (same ZENKAKU ranges):
+ * the character limit counts full-width (Zenkaku) characters only, and the word
+ * limit counts words of half-width text (English, romaji) only -- full-width
+ * characters act as separators and a token counts only if it has a letter or digit.
  *
  * 2026-07-09: a field may now have a word limit, a character limit, both, or
  * neither, independently (0 means unlimited for that one) -- the counter
@@ -35,7 +36,16 @@ import {getString} from 'core/str';
  */
 
 /**
- * Counts the length of a value, either in characters or words.
+ * Full-width (Zenkaku) characters, as \mod_confsubmissions\local\limits::ZENKAKU.
+ *
+ * @type {String}
+ */
+const ZENKAKU = '\\u{1100}-\\u{115F}\\u{2E80}-\\u{303E}\\u{3041}-\\u{33FF}\\u{3400}-\\u{4DBF}\\u{4E00}-\\u{9FFF}'
+    + '\\u{A000}-\\u{A4CF}\\u{AC00}-\\u{D7A3}\\u{F900}-\\u{FAFF}\\u{FE30}-\\u{FE4F}\\u{FF01}-\\u{FF60}'
+    + '\\u{FFE0}-\\u{FFE6}\\u{20000}-\\u{3FFFD}';
+
+/**
+ * Counts the length of a value: full-width characters, or half-width words.
  *
  * @param {String} value The text to measure
  * @param {String} limitType Either "chars" or "words"
@@ -43,13 +53,14 @@ import {getString} from 'core/str';
  */
 const count = (value, limitType) => {
     if (limitType === 'words') {
-        return value.trim().split(/\s+/).filter(Boolean).length;
+        return value.replace(new RegExp(`[${ZENKAKU}]`, 'gu'), ' ')
+            .trim()
+            .split(/\s+/u)
+            .filter((part) => /[\p{L}\p{N}]/u.test(part))
+            .length;
     }
 
-    // Count Unicode code points, not UTF-16 code units, to match PHP's
-    // core_text::strlen() (used server-side) for characters outside the
-    // basic multilingual plane (e.g. many emoji).
-    return Array.from(value).length;
+    return (value.match(new RegExp(`[${ZENKAKU}]`, 'gu')) || []).length;
 };
 
 /**

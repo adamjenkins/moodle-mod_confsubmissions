@@ -23,10 +23,10 @@
  */
 
 $string['abstract'] = 'Abstract';
-$string['abstractmaxchars'] = 'Abstract character limit';
-$string['abstractmaxchars_help'] = 'The maximum length of a submitted abstract, in characters. Set to 0 for no limit. Independent of the word limit below -- both, either, or neither may be set (e.g. a character limit suits Japanese/Zenkaku text, a word limit suits English).';
+$string['abstractmaxchars'] = 'Abstract full-width character limit';
+$string['abstractmaxchars_help'] = 'The maximum number of full-width (Zenkaku) characters in a submitted abstract: kanji, kana and full-width punctuation, letters, digits and spaces. Half-width English text does not count towards it. Set to 0 for no limit. Independent of the word limit: set both for a call that accepts Japanese and English.';
 $string['abstractmaxwords'] = 'Abstract word limit';
-$string['abstractmaxwords_help'] = 'The maximum length of a submitted abstract, in words. Set to 0 for no limit. Independent of the character limit above -- both, either, or neither may be set.';
+$string['abstractmaxwords_help'] = 'The maximum number of words of half-width text (English, romaji) in a submitted abstract. Full-width Japanese characters do not count as words. Set to 0 for no limit. Independent of the full-width character limit: set both for a call that accepts Japanese and English.';
 $string['addfield'] = 'Add field';
 $string['addspeaker'] = 'Add another speaker';
 $string['addsubmissiontype'] = 'Add submission type';
@@ -109,7 +109,7 @@ $string['fieldtype_textarea'] = 'Long text';
 $string['fieldtype_url'] = 'Web address';
 $string['fieldupdated'] = 'Field updated.';
 $string['lastmodified'] = 'Last modified';
-$string['limittype_chars'] = 'characters';
+$string['limittype_chars'] = 'full-width characters';
 $string['limittype_words'] = 'words';
 $string['limitviolation'] = 'Exceeds the {$a->limit} {$a->type} limit (currently {$a->count}).';
 $string['managedisableddates'] = 'Manage disabled preferred days';
@@ -206,10 +206,10 @@ $string['timeclose_help'] = 'The date and time after which submissions can no lo
 $string['timeopen'] = 'Submissions open';
 $string['timeopen_help'] = 'The date and time from which submissions can be made. Leave disabled for no opening restriction.';
 $string['title'] = 'Title';
-$string['titlemaxchars'] = 'Title character limit';
-$string['titlemaxchars_help'] = 'The maximum length of a submitted title, in characters. Set to 0 for no limit. Independent of the word limit below -- both, either, or neither may be set (e.g. a character limit suits Japanese/Zenkaku text, a word limit suits English).';
+$string['titlemaxchars'] = 'Title full-width character limit';
+$string['titlemaxchars_help'] = 'The maximum number of full-width (Zenkaku) characters in a submitted title: kanji, kana and full-width punctuation, letters, digits and spaces. Half-width English text does not count towards it. Set to 0 for no limit. Independent of the word limit: set both for a call that accepts Japanese and English.';
 $string['titlemaxwords'] = 'Title word limit';
-$string['titlemaxwords_help'] = 'The maximum length of a submitted title, in words. Set to 0 for no limit. Independent of the character limit above -- both, either, or neither may be set.';
+$string['titlemaxwords_help'] = 'The maximum number of words of half-width text (English, romaji) in a submitted title. Full-width Japanese characters do not count as words. Set to 0 for no limit. Independent of the full-width character limit: set both for a call that accepts Japanese and English.';
 $string['track'] = 'Track';
 $string['trackadded'] = 'Track added.';
 $string['trackcolour'] = 'Colour';

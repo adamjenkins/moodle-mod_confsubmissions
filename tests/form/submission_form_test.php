@@ -75,19 +75,22 @@ final class submission_form_test extends advanced_testcase {
     }
 
     /**
-     * A title within a character limit passes; one over it fails, with the error
-     * attached to the 'title' field.
+     * A title within a full-width character limit passes; one over it fails, with the
+     * error attached to the 'title' field. English letters do not count.
      */
     public function test_title_character_limit_enforced(): void {
         $this->resetAfterTest();
 
         $form = $this->build_form((object) ['titlemaxchars' => 10]);
 
-        $errors = $form->validation($this->base_data('short', 'Abstract text'), []);
+        $errors = $form->validation($this->base_data('学会発表の題名', 'Abstract text'), []);
         $this->assertArrayNotHasKey('title', $errors);
 
-        $errors = $form->validation($this->base_data('this title is far too long', 'Abstract text'), []);
+        $errors = $form->validation($this->base_data('この題名は十文字よりも長すぎます', 'Abstract text'), []);
         $this->assertArrayHasKey('title', $errors);
+
+        $errors = $form->validation($this->base_data('this title is far too long', 'Abstract text'), []);
+        $this->assertArrayNotHasKey('title', $errors);
     }
 
     /**
@@ -123,35 +126,39 @@ final class submission_form_test extends advanced_testcase {
         $errors = $form->validation($this->base_data('one two three four five six', 'Abstract text'), []);
         $this->assertArrayHasKey('title', $errors);
 
-        // Exceeds only the character limit: one single (unspaced) word, so the
-        // word count stays at 1, but its length alone exceeds 100 characters.
-        $errors = $form->validation($this->base_data(str_repeat('x', 150), 'Abstract text'), []);
+        // Exceeds only the character limit: 150 full-width characters, no half-width words.
+        $errors = $form->validation($this->base_data(str_repeat('語', 150), 'Abstract text'), []);
         $this->assertArrayHasKey('title', $errors);
 
         // Exceeds both at once -- still a single error, mentioning both.
-        $errors = $form->validation($this->base_data(str_repeat('superlongword ', 20), 'Abstract text'), []);
+        $errors = $form->validation($this->base_data(str_repeat('word 日本語の題名 ', 20), 'Abstract text'), []);
         $this->assertArrayHasKey('title', $errors);
         $this->assertStringContainsString('words', $errors['title']);
         $this->assertStringContainsString('characters', $errors['title']);
     }
 
     /**
-     * An abstract within a character limit passes; one over it fails, with the
-     * error attached to the 'abstract' field. A limit of 0 means unlimited.
+     * An abstract within a full-width character limit passes; one over it fails, with
+     * the error attached to the 'abstract' field; English text is not counted. A limit
+     * of 0 means unlimited.
      */
     public function test_abstract_character_limit_enforced(): void {
         $this->resetAfterTest();
 
         $form = $this->build_form((object) ['abstractmaxchars' => 20]);
 
-        $errors = $form->validation($this->base_data('Title', 'A short abstract'), []);
+        $errors = $form->validation($this->base_data('Title', '短いアブストラクトです。'), []);
         $this->assertArrayNotHasKey('abstract', $errors);
 
-        $errors = $form->validation($this->base_data('Title', str_repeat('x', 50)), []);
+        $errors = $form->validation($this->base_data('Title', str_repeat('長', 50)), []);
         $this->assertArrayHasKey('abstract', $errors);
 
+        // Half-width English text never counts towards the full-width character limit.
+        $errors = $form->validation($this->base_data('Title', str_repeat('An English sentence. ', 50)), []);
+        $this->assertArrayNotHasKey('abstract', $errors);
+
         $unlimited = $this->build_form((object) ['abstractmaxchars' => 0]);
-        $errors = $unlimited->validation($this->base_data('Title', str_repeat('x', 5000)), []);
+        $errors = $unlimited->validation($this->base_data('Title', str_repeat('長', 5000)), []);
         $this->assertArrayNotHasKey('abstract', $errors);
     }
 
@@ -167,6 +174,33 @@ final class submission_form_test extends advanced_testcase {
         $this->assertArrayNotHasKey('abstract', $errors);
 
         $errors = $form->validation($this->base_data('Title', 'one two three four five six'), []);
+        $this->assertArrayHasKey('abstract', $errors);
+    }
+
+    /**
+     * The reported case: with a word limit for English and a full-width character limit
+     * for Japanese on the same abstract, an English abstract is held to the word limit
+     * only and a Japanese one to the character limit only.
+     */
+    public function test_abstract_bilingual_limits_measure_their_own_script(): void {
+        $this->resetAfterTest();
+
+        $form = $this->build_form((object) ['abstractmaxwords' => 250, 'abstractmaxchars' => 600]);
+
+        // 200 English words, about 1,300 letters: within the word limit, so it passes.
+        $errors = $form->validation($this->base_data('Title', str_repeat('Conference abstract text here. ', 50)), []);
+        $this->assertArrayNotHasKey('abstract', $errors);
+
+        // 590 full-width characters: within the character limit and no English words.
+        $errors = $form->validation($this->base_data('Title', str_repeat('本研究は、', 118)), []);
+        $this->assertArrayNotHasKey('abstract', $errors);
+
+        // 260 English words fail the word limit.
+        $errors = $form->validation($this->base_data('Title', str_repeat('word ', 260)), []);
+        $this->assertArrayHasKey('abstract', $errors);
+
+        // 610 full-width characters fail the character limit.
+        $errors = $form->validation($this->base_data('Title', str_repeat('研', 610)), []);
         $this->assertArrayHasKey('abstract', $errors);
     }
 

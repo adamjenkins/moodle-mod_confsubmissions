@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- The character limit counted every character, so an English title or abstract was held to a
+  limit meant for Japanese. It now counts full-width (Zenkaku) characters only: kanji, kana and
+  full-width punctuation, letters, digits and spaces (`\mod_confsubmissions\local\limits::ZENKAKU`,
+  Unicode East Asian Width W/F). The word limit now counts words of half-width text (English,
+  romaji) only: full-width characters act as separators and a token counts only if it has a
+  letter or digit. The live counter (`amd/src/limitcounter.js`) counts the same way. The settings
+  are now labelled "full-width character limit" with help text saying what each limit counts, and
+  the counter's unit reads "full-width characters".
+
 ## [0.1.4] - 2026-11-10
 
 ### Changed
