@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- The organiser's "All submissions" table has a Presentation type column after Track, unless the
+  activity has no presentation types and no listed submission has one.
+
 ## [0.1.6] - 2026-11-23
 
 ### Added

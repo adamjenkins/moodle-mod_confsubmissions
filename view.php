@@ -323,6 +323,10 @@ if ($canviewall) {
     // Overview of every submission in the call, before the (filterable) list.
     $trackcounts = overview::counts((int) $confsubmissions->id, 'trackid');
     $grandtotal = array_sum(array_map('array_sum', $trackcounts));
+    $typenames = [];
+    foreach (api::get_submission_types($cm->id) as $type) {
+        $typenames[(int) $type->id] = format_string($type->name);
+    }
     echo html_writer::start_div('mod_confsubmissions-overviewbox mb-3');
     echo $OUTPUT->heading(get_string('overview', 'mod_confsubmissions'), $headinglevel + 1);
     echo html_writer::tag('p', get_string('overviewtotal', 'mod_confsubmissions', $grandtotal), ['class' => 'fw-bold']);
@@ -335,10 +339,6 @@ if ($canviewall) {
                 get_string('notrack', 'mod_confsubmissions'),
                 get_string('overviewbytrack', 'mod_confsubmissions')
             ));
-        }
-        $typenames = [];
-        foreach (api::get_submission_types($cm->id) as $type) {
-            $typenames[(int) $type->id] = format_string($type->name);
         }
         $typecounts = overview::counts((int) $confsubmissions->id, 'submissiontypeid');
         if ($typenames || count($typecounts) > 1 || !isset($typecounts[0])) {
@@ -398,6 +398,12 @@ if ($canviewall) {
             get_string('status', 'mod_confsubmissions'),
             get_string('submitted', 'mod_confsubmissions'),
         ];
+        // The presentation type column, after Track, unless the call has no types and no
+        // listed submission carries one.
+        $showtype = $typenames || array_filter(array_column($all, 'submissiontypeid'));
+        if ($showtype) {
+            array_splice($table->head, 3, 0, [get_string('submissiontype', 'mod_confsubmissions')]);
+        }
         if ($caneditany) {
             $table->head[] = html_writer::span(get_string('actions'), 'sr-only');
         }
@@ -453,6 +459,13 @@ if ($canviewall) {
                 get_string('status_' . $submission->status, 'mod_confsubmissions'),
                 userdate($submission->timecreated),
             ];
+            if ($showtype) {
+                array_splice($row, 3, 0, [
+                    $submission->submissiontypeid
+                        ? ($typenames[$submission->submissiontypeid] ?? get_string('notype', 'mod_confsubmissions'))
+                        : get_string('notype', 'mod_confsubmissions'),
+                ]);
+            }
             if ($caneditany) {
                 $editurl = new moodle_url('/mod/confsubmissions/edit.php', [
                     'id'           => $cm->id,
