@@ -1,5 +1,24 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- "All submissions" (organisers with `mod/confsubmissions:viewall`) opens with an overview: the
+  total number of submissions, then tables by track and by presentation type, each split by
+  status with a total row (`\mod_confsubmissions\local\overview`). Every configured track and
+  type is listed, even at zero; submissions with none (or a deleted one) are counted under
+  "No track" / "No presentation type". The overview counts the whole call, not the filtered list.
+- The submission page shows the presentation type, when the activity has presentation types.
+
+### Changed
+
+- A long activity description is folded to its first 10 lines with a "Show all" / "Show less"
+  toggle on the activity page, the submission form and the submission page
+  (`amd/src/intro_collapse.js`; shown in full without JavaScript). The management pages
+  (tracks, presentation types, fields, notifications, disabled dates) no longer show the
+  description at all.
+
 ## [0.1.5] - 2026-11-23
 
 ### Fixed

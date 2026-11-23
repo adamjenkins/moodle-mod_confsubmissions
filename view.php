@@ -31,6 +31,8 @@ require_once('../../config.php');
 require_once($CFG->dirroot . '/mod/confsubmissions/lib.php');
 
 use mod_confsubmissions\api;
+use mod_confsubmissions\local\intro;
+use mod_confsubmissions\local\overview;
 
 $id = required_param('id', PARAM_INT);
 // 0 (not '') is the "no filter" sentinel: optional_param() applies PARAM_INT
@@ -216,8 +218,9 @@ if ($confsubmissions->timeclose) {
 }
 
 echo $closedate;
-if (!empty($confsubmissions->intro)) {
-    echo $OUTPUT->box(format_module_intro('confsubmissions', $confsubmissions, $cm->id), 'generalbox', 'intro');
+$introhtml = intro::collapsible($confsubmissions, $cm);
+if ($introhtml !== '') {
+    echo $OUTPUT->box($introhtml, 'generalbox', 'intro');
     echo $closedate;
 }
 
@@ -316,6 +319,39 @@ if ($canviewown) {
 
 if ($canviewall) {
     echo $OUTPUT->heading(get_string('allsubmissions', 'mod_confsubmissions'), $headinglevel);
+
+    // Overview of every submission in the call, before the (filterable) list.
+    $trackcounts = overview::counts((int) $confsubmissions->id, 'trackid');
+    $grandtotal = array_sum(array_map('array_sum', $trackcounts));
+    echo html_writer::start_div('mod_confsubmissions-overviewbox mb-3');
+    echo $OUTPUT->heading(get_string('overview', 'mod_confsubmissions'), $headinglevel + 1);
+    echo html_writer::tag('p', get_string('overviewtotal', 'mod_confsubmissions', $grandtotal), ['class' => 'fw-bold']);
+    if ($grandtotal > 0) {
+        if ($tracknames || count($trackcounts) > 1 || !isset($trackcounts[0])) {
+            echo html_writer::table(overview::table(
+                $trackcounts,
+                $tracknames,
+                get_string('track', 'mod_confsubmissions'),
+                get_string('notrack', 'mod_confsubmissions'),
+                get_string('overviewbytrack', 'mod_confsubmissions')
+            ));
+        }
+        $typenames = [];
+        foreach (api::get_submission_types($cm->id) as $type) {
+            $typenames[(int) $type->id] = format_string($type->name);
+        }
+        $typecounts = overview::counts((int) $confsubmissions->id, 'submissiontypeid');
+        if ($typenames || count($typecounts) > 1 || !isset($typecounts[0])) {
+            echo html_writer::table(overview::table(
+                $typecounts,
+                $typenames,
+                get_string('submissiontype', 'mod_confsubmissions'),
+                get_string('notype', 'mod_confsubmissions'),
+                get_string('overviewbytype', 'mod_confsubmissions')
+            ));
+        }
+    }
+    echo html_writer::end_div();
 
     // Plain GET filter form: no JS required.
     echo html_writer::start_tag('form', [

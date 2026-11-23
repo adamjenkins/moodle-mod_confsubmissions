@@ -52,6 +52,8 @@ $PAGE->set_url($pageurl);
 $PAGE->set_title(format_string($confsubmissions->name) . ': ' . get_string('managesubmissiontypes', 'mod_confsubmissions'));
 $PAGE->set_heading(format_string($course->fullname));
 $PAGE->set_context($context);
+// The description is for submitters; organisers on this page don't need it repeated.
+\mod_confsubmissions\local\intro::hide_in_header($PAGE);
 
 // Handle deletion, confirmed via sesskey on every state-changing request.
 if ($deleteid) {

@@ -83,3 +83,14 @@
     font-weight: bold;
     margin: 0.75rem 0;
 }
+
+/* Activity description folded to its first lines (amd/src/intro_collapse.js). */
+.mod_confsubmissions-intro-folded {
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3em), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 3em), transparent);
+}
+
+.mod_confsubmissions-overview caption {
+    caption-side: top;
+}

@@ -32,6 +32,7 @@ require_once($CFG->dirroot . '/mod/confsubmissions/lib.php');
 
 use mod_confsubmissions\api;
 use mod_confsubmissions\form\submission_form;
+use mod_confsubmissions\local\intro;
 use mod_confsubmissions\local\limits;
 use mod_confsubmissions\local\notifier;
 
@@ -222,6 +223,8 @@ if ($mform && $mform->is_cancelled()) {
 
     redirect($viewurl, get_string('submissionsaved', 'mod_confsubmissions'), null, \core\output\notification::NOTIFY_SUCCESS);
 }
+
+intro::collapse_in_header($PAGE, $confsubmissions, $cm);
 
 // The activity name is already shown by core's page/activity header (see view.php).
 echo $OUTPUT->header();

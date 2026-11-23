@@ -27,6 +27,8 @@
         "title": "My great talk",
         "abstract": "This talk is about...",
         "trackpill": "<span class=\"mod_confsubmissions-track-pill\">Track A</span>",
+        "hastypename": true,
+        "typename": "Workshop",
         "status": "Submitted",
         "timecreated": "1 January 2026, 9:00 AM",
         "timemodified": "1 January 2026, 9:00 AM",
@@ -55,6 +57,11 @@
             string) built by submission_detail::get_track_pill_html() -- see that method's own
             comment for why it must be output unescaped here. }}
         <dd class="col-sm-9">{{{trackpill}}}</dd>
+
+        {{#hastypename}}
+        <dt class="col-sm-3">{{#str}}submissiontype, mod_confsubmissions{{/str}}</dt>
+        <dd class="col-sm-9">{{typename}}</dd>
+        {{/hastypename}}
 
         <dt class="col-sm-3">{{#str}}status, mod_confsubmissions{{/str}}</dt>
         <dd class="col-sm-9">{{status}}</dd>

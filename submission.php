@@ -29,6 +29,7 @@ require_once('../../config.php');
 require_once($CFG->dirroot . '/mod/confsubmissions/lib.php');
 
 use mod_confsubmissions\api;
+use mod_confsubmissions\local\intro;
 use mod_confsubmissions\output\submission_detail;
 
 $id = required_param('id', PARAM_INT);
@@ -72,6 +73,16 @@ if (!empty($submission->trackid)) {
     ]) ?: null;
 }
 
+// The presentation type row is left out only when the instance has no types and the
+// submission carries none; a type deleted since shows as "No presentation type".
+$typename = null;
+$types = api::get_submission_types($cm->id);
+if (!empty($submission->submissiontypeid) && isset($types[$submission->submissiontypeid])) {
+    $typename = format_string($types[$submission->submissiontypeid]->name, true, ['escape' => false]);
+} else if ($types || !empty($submission->submissiontypeid)) {
+    $typename = get_string('notype', 'mod_confsubmissions');
+}
+
 $callisopen = ($confsubmissions->timeopen == 0 || time() >= $confsubmissions->timeopen)
     && ($confsubmissions->timeclose == 0 || time() < $confsubmissions->timeclose);
 // Same rule edit.php itself enforces: an owner may edit while the call is open;
@@ -84,7 +95,9 @@ $editurl = $canedit
     ? new moodle_url('/mod/confsubmissions/edit.php', ['id' => $cm->id, 'submissionid' => $submission->id])
     : null;
 
-$detail = new submission_detail($submission, $speakers, $fields, $fieldvalues, $track, $canedit, $editurl);
+$detail = new submission_detail($submission, $speakers, $fields, $fieldvalues, $track, $canedit, $editurl, $typename);
+
+intro::collapse_in_header($PAGE, $confsubmissions, $cm);
 
 // The activity name is already shown by core's page/activity header (see view.php).
 echo $OUTPUT->header();

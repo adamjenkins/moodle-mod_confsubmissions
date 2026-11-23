@@ -50,6 +50,9 @@ class submission_detail implements renderable, templatable {
     /** @var \moodle_url|null The edit URL, when $canedit is true */
     protected $editurl;
 
+    /** @var string|null The presentation type's formatted name, or null to leave the row out */
+    protected $typename;
+
     /**
      * Constructor.
      *
@@ -60,6 +63,9 @@ class submission_detail implements renderable, templatable {
      * @param stdClass|null $track The confsubmissions_track record, or null if unassigned
      * @param bool $canedit Whether the current user may edit this submission
      * @param \moodle_url|null $editurl The edit URL, when $canedit is true
+     * @param string|null $typename The presentation type's name, already formatted for
+     *     output as plain text (format_string() with escape => false), or null to leave the
+     *     row out (an instance with no presentation types)
      */
     public function __construct(
         stdClass $submission,
@@ -68,7 +74,8 @@ class submission_detail implements renderable, templatable {
         array $fieldvalues,
         ?stdClass $track,
         bool $canedit,
-        ?\moodle_url $editurl
+        ?\moodle_url $editurl,
+        ?string $typename = null
     ) {
         $this->submission = $submission;
         $this->speakers = $speakers;
@@ -77,6 +84,7 @@ class submission_detail implements renderable, templatable {
         $this->track = $track;
         $this->canedit = $canedit;
         $this->editurl = $editurl;
+        $this->typename = $typename;
     }
 
     /**
@@ -129,6 +137,8 @@ class submission_detail implements renderable, templatable {
             'title'         => format_string($this->submission->title),
             'abstract'      => nl2br(s($this->submission->abstract)),
             'trackpill'     => $this->get_track_pill_html(),
+            'hastypename'   => $this->typename !== null,
+            'typename'      => $this->typename,
             'status'        => get_string('status_' . $this->submission->status, 'mod_confsubmissions'),
             'timecreated'   => userdate($this->submission->timecreated),
             'timemodified'  => userdate($this->submission->timemodified),
