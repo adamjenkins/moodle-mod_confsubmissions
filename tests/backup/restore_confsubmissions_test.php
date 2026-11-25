@@ -60,6 +60,8 @@ final class restore_confsubmissions_test extends \restore_date_testcase {
         $fieldid = \mod_confsubmissions\api::add_field((int) $confsubmissions->id, 'Equipment needed', 'text', null, false);
 
         $speakeruser = $this->getDataGenerator()->create_user();
+        $group = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
+        \mod_confsubmissions\local\typeaccess::save($typeid, false, 3, true, [$speakeruser->id], [$group->id]);
 
         $now = time();
         $submissionid = (int) $DB->insert_record('confsubmissions_submission', (object) [
@@ -94,6 +96,12 @@ final class restore_confsubmissions_test extends \restore_date_testcase {
         $this->assertCount(1, $newtypes);
         $newtype = reset($newtypes);
         $this->assertSame('Lightning Talk', $newtype->name);
+        $this->assertEquals([0, 3, 1], [$newtype->enabled, $newtype->minspeakers, $newtype->restricted]);
+        $newgroup = $DB->get_record('groups', ['courseid' => $newcourseid], '*', MUST_EXIST);
+        $this->assertSame(
+            ['users' => [(int) $speakeruser->id], 'groups' => [(int) $newgroup->id]],
+            \mod_confsubmissions\local\typeaccess::get((int) $newtype->id)
+        );
 
         $newfields = $DB->get_records('confsubmissions_field', ['confsubmissions' => $newconfsubmissions->id]);
         $this->assertCount(1, $newfields);

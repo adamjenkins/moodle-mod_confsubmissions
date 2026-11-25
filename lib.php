@@ -243,6 +243,11 @@ function confsubmissions_delete_instance($id) {
     $DB->delete_records('confsubmissions_submission', ['confsubmissions' => $id]);
     $DB->delete_records('confsubmissions_field', ['confsubmissions' => $id]);
     $DB->delete_records('confsubmissions_track', ['confsubmissions' => $id]);
+    $DB->delete_records_select(
+        'confsubmissions_typeaccess',
+        'submissiontypeid IN (SELECT id FROM {confsubmissions_submissiontype} WHERE confsubmissions = ?)',
+        [$id]
+    );
     $DB->delete_records('confsubmissions_submissiontype', ['confsubmissions' => $id]);
     $DB->delete_records('confsubmissions_notiftemplate', ['confsubmissions' => $id]);
 

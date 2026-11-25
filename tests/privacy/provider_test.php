@@ -115,10 +115,51 @@ final class provider_test extends provider_testcase {
         $tables = array_map(fn($item) => $item->get_name(), $items);
         foreach (
             ['confsubmissions_submission', 'confsubmissions_speaker', 'confsubmissions_fieldval',
-                'confsubmissions_datepref'] as $table
+                'confsubmissions_datepref', 'confsubmissions_typeaccess'] as $table
         ) {
             $this->assertContains($table, $tables);
         }
+    }
+
+    /**
+     * A user a type is restricted to has data here; deleting it leaves the type restricted.
+     */
+    public function test_type_access(): void {
+        global $DB;
+
+        $type = $DB->get_record('confsubmissions_submissiontype', ['confsubmissions' => $this->instance->id]);
+        $userid = (int) $this->bystander->id;
+        \mod_confsubmissions\local\typeaccess::save((int) $type->id, true, 0, true, [$userid]);
+
+        $this->assertEquals([$this->context->id], provider::get_contexts_for_userid($userid)->get_contextids());
+        $userlist = new \core_privacy\local\request\userlist($this->context, 'mod_confsubmissions');
+        provider::get_users_in_context($userlist);
+        $this->assertContains($userid, array_map('intval', $userlist->get_userids()));
+
+        $contexts = new \core_privacy\local\request\approved_contextlist(
+            $this->bystander,
+            'mod_confsubmissions',
+            [$this->context->id]
+        );
+        provider::export_user_data($contexts);
+        $data = writer::with_context($this->context)->get_data(['submissiontypes']);
+        $this->assertSame(['Lightning talk'], $data->submissiontypes);
+
+        provider::delete_data_for_user($contexts);
+        $this->assertSame(0, $DB->count_records('confsubmissions_typeaccess'));
+        $this->assertEquals(1, $DB->get_field('confsubmissions_submissiontype', 'restricted', ['id' => $type->id]));
+
+        \mod_confsubmissions\local\typeaccess::save((int) $type->id, true, 0, true, [$userid]);
+        provider::delete_data_for_users(new \core_privacy\local\request\approved_userlist(
+            $this->context,
+            'mod_confsubmissions',
+            [$userid]
+        ));
+        $this->assertSame(0, $DB->count_records('confsubmissions_typeaccess'));
+
+        \mod_confsubmissions\local\typeaccess::save((int) $type->id, true, 0, true, [$userid]);
+        provider::delete_data_for_all_users_in_context($this->context);
+        $this->assertSame(0, $DB->count_records('confsubmissions_typeaccess'));
     }
 
     /**

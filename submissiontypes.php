@@ -33,10 +33,12 @@ require_once($CFG->dirroot . '/mod/confsubmissions/lib.php');
 
 use mod_confsubmissions\api;
 use mod_confsubmissions\form\submissiontype_form;
+use mod_confsubmissions\local\typeaccess;
 
 $id = required_param('id', PARAM_INT);
 $deleteid = optional_param('delete', 0, PARAM_INT);
 $editid = optional_param('edit', 0, PARAM_INT);
+$toggleid = optional_param('toggle', 0, PARAM_INT);
 $confirm = optional_param('confirm', 0, PARAM_BOOL);
 
 [$course, $cm] = get_course_and_cm_from_cmid($id, 'confsubmissions');
@@ -87,6 +89,21 @@ if ($deleteid) {
     );
 }
 
+// Switch a type on or off.
+if ($toggleid) {
+    require_sesskey();
+
+    $submissiontype = $DB->get_record(
+        'confsubmissions_submissiontype',
+        ['id' => $toggleid, 'confsubmissions' => $confsubmissions->id]
+    );
+    if (!$submissiontype) {
+        throw new \moodle_exception('invalidrecord', 'error', '', 'confsubmissions_submissiontype');
+    }
+    typeaccess::set_enabled($toggleid, !$submissiontype->enabled);
+    redirect($pageurl);
+}
+
 // When editing, the submission type must belong to this instance - the same
 // instance-scoping IDOR check already applied to deletion above.
 $edittype = null;
@@ -101,13 +118,24 @@ if ($editid) {
 }
 
 // Handle the add/edit mini-form (shared between both modes; 'submissiontypeid' is 0 when adding).
-$typeform = new submissiontype_form($pageurl, ['editing' => (bool) $editid]);
+$typeform = new submissiontype_form($edittype ? new moodle_url($pageurl, ['edit' => $editid]) : $pageurl, [
+    'cmid'         => $cm->id,
+    'courseid'     => $course->id,
+    'allowedusers' => $edittype ? typeaccess::get((int) $edittype->id)['users'] : [],
+    'editing'      => (bool) $editid,
+]);
 
 if ($edittype) {
+    $access = typeaccess::get((int) $edittype->id);
     $typeform->set_data((object) [
         'submissiontypeid' => $edittype->id,
         'name'             => $edittype->name,
         'durationminutes'  => $edittype->durationminutes,
+        'enabled'          => $edittype->enabled,
+        'minspeakers'      => $edittype->minspeakers,
+        'restricted'       => $edittype->restricted,
+        'accessusers'      => $access['users'],
+        'accessgroups'     => $access['groups'],
     ]);
 }
 
@@ -115,6 +143,13 @@ if ($typeform->is_cancelled()) {
     redirect($pageurl);
 } else if ($formdata = $typeform->get_data()) {
     $submissiontypeid = (int) ($formdata->submissiontypeid ?? 0);
+    $options = [
+        !empty($formdata->enabled),
+        (int) $formdata->minspeakers,
+        !empty($formdata->restricted),
+        (array) ($formdata->accessusers ?? []),
+        (array) ($formdata->accessgroups ?? []),
+    ];
 
     if ($submissiontypeid) {
         // Re-verify server-side that the submitted id still belongs to this instance,
@@ -129,6 +164,7 @@ if ($typeform->is_cancelled()) {
             throw new \moodle_exception('invalidrecord', 'error', '', 'confsubmissions_submissiontype');
         }
         api::update_submission_type($submissiontypeid, $formdata->name, (int) $formdata->durationminutes);
+        typeaccess::save($submissiontypeid, ...$options);
         redirect(
             $pageurl,
             get_string('submissiontypeupdated', 'mod_confsubmissions'),
@@ -136,7 +172,12 @@ if ($typeform->is_cancelled()) {
             \core\output\notification::NOTIFY_SUCCESS
         );
     } else {
-        api::add_submission_type($confsubmissions->id, $formdata->name, (int) $formdata->durationminutes);
+        $submissiontypeid = api::add_submission_type(
+            $confsubmissions->id,
+            $formdata->name,
+            (int) $formdata->durationminutes
+        );
+        typeaccess::save($submissiontypeid, ...$options);
         redirect(
             $pageurl,
             get_string('submissiontypeadded', 'mod_confsubmissions'),
@@ -160,11 +201,39 @@ if ($submissiontypes) {
     $table->head = [
         get_string('submissiontypename', 'mod_confsubmissions'),
         get_string('submissiontypeduration', 'mod_confsubmissions'),
-        '',
+        get_string('minspeakers', 'mod_confsubmissions'),
+        get_string('opento', 'mod_confsubmissions'),
+        html_writer::span(get_string('actions'), 'sr-only'),
     ];
     $table->attributes['class'] = 'generaltable';
 
+    $groupnames = array_map(
+        static fn(\stdClass $group): string => format_string($group->name),
+        groups_get_all_groups($course->id)
+    );
+
     foreach ($submissiontypes as $submissiontype) {
+        $opento = get_string('opentoeveryone', 'mod_confsubmissions');
+        if ($submissiontype->restricted) {
+            $access = typeaccess::get((int) $submissiontype->id);
+            $names = array_values(array_intersect_key($groupnames, array_flip($access['groups'])));
+            foreach ($access['users'] as $accessuserid) {
+                $accessuser = \core_user::get_user($accessuserid);
+                if ($accessuser && !$accessuser->deleted) {
+                    $names[] = s(fullname($accessuser));
+                }
+            }
+            $opento = $names ? implode(', ', $names) : get_string('opentonobody', 'mod_confsubmissions');
+        }
+
+        $togglelabel = get_string($submissiontype->enabled ? 'disable' : 'enable');
+        $togglelink = $OUTPUT->action_icon(
+            new moodle_url($pageurl, ['toggle' => $submissiontype->id, 'sesskey' => sesskey()]),
+            new pix_icon($submissiontype->enabled ? 't/hide' : 't/show', $togglelabel),
+            null,
+            ['title' => $togglelabel]
+        );
+
         $editurl = new moodle_url($pageurl, ['edit' => $submissiontype->id]);
         $editlink = $OUTPUT->action_icon(
             $editurl,
@@ -181,11 +250,16 @@ if ($submissiontypes) {
             ['title' => get_string('delete')]
         );
 
-        $table->data[] = [
-            format_string($submissiontype->name),
+        $row = new html_table_row([
+            format_string($submissiontype->name)
+                . ($submissiontype->enabled ? '' : ' (' . get_string('submissiontypeoff', 'mod_confsubmissions') . ')'),
             get_string('numminutes', 'moodle', (int) $submissiontype->durationminutes),
-            $editlink . ' ' . $deletelink,
-        ];
+            $submissiontype->minspeakers ?: '-',
+            $opento,
+            $togglelink . ' ' . $editlink . ' ' . $deletelink,
+        ]);
+        $row->attributes['class'] = $submissiontype->enabled ? '' : 'dimmed_text';
+        $table->data[] = $row;
     }
 
     echo html_writer::table($table);

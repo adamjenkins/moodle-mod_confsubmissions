@@ -71,7 +71,9 @@ class search_course_users extends external_api {
         // capability -- otherwise the editany edit flow can display a submission's existing
         // speakers but never search for a new one.
         $cansearch = has_capability('mod/confsubmissions:submit', $context)
-            || has_capability('mod/confsubmissions:editany', $context);
+            || has_capability('mod/confsubmissions:editany', $context)
+            // Submissiontypes.php picks the users a submission type is restricted to.
+            || has_capability('mod/confsubmissions:managetracks', $context);
         if (!$cansearch) {
             // Neither held: raise the usual "you need :submit" exception, unchanged.
             require_capability('mod/confsubmissions:submit', $context);

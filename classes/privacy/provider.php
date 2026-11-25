@@ -81,6 +81,11 @@ class provider implements
             'prefdate' => 'privacy:metadata:confsubmissions_datepref:prefdate',
         ], 'privacy:metadata:confsubmissions_datepref');
 
+        $collection->add_database_table('confsubmissions_typeaccess', [
+            'submissiontypeid' => 'privacy:metadata:confsubmissions_typeaccess:submissiontypeid',
+            'userid'           => 'privacy:metadata:confsubmissions_typeaccess:userid',
+        ], 'privacy:metadata:confsubmissions_typeaccess');
+
         return $collection;
     }
 
@@ -110,6 +115,18 @@ class provider implements
             'userid1'      => $userid,
             'userid2'      => $userid,
         ]);
+
+        // Users a submission type is restricted to.
+        $contextlist->add_from_sql(
+            "SELECT c.id
+               FROM {context} c
+               JOIN {course_modules} cm ON cm.id = c.instanceid AND c.contextlevel = :contextlevel
+               JOIN {modules} m ON m.id = cm.module AND m.name = 'confsubmissions'
+               JOIN {confsubmissions_submissiontype} st ON st.confsubmissions = cm.instance
+               JOIN {confsubmissions_typeaccess} ta ON ta.submissiontypeid = st.id
+              WHERE ta.userid = :userid",
+            ['contextlevel' => CONTEXT_MODULE, 'userid' => $userid]
+        );
         return $contextlist;
     }
 
@@ -139,6 +156,15 @@ class provider implements
                        JOIN {confsubmissions_submission} sub ON sub.id = sp.submissionid
                       WHERE sub.confsubmissions = :instanceid2 AND sp.userid IS NOT NULL";
         $userlist->add_from_sql('userid', $speakers, ['instanceid2' => $cm->instance]);
+
+        $userlist->add_from_sql(
+            'userid',
+            "SELECT ta.userid
+               FROM {confsubmissions_typeaccess} ta
+               JOIN {confsubmissions_submissiontype} st ON st.id = ta.submissiontypeid
+              WHERE st.confsubmissions = :instanceid3 AND ta.userid IS NOT NULL",
+            ['instanceid3' => $cm->instance]
+        );
     }
 
     /**
@@ -188,6 +214,22 @@ class provider implements
                 '',
                 'id, name'
             );
+
+            // Restricted submission types opened to this user by name.
+            $opentypes = $DB->get_fieldset_sql(
+                "SELECT st.name
+                   FROM {confsubmissions_typeaccess} ta
+                   JOIN {confsubmissions_submissiontype} st ON st.id = ta.submissiontypeid
+                  WHERE st.confsubmissions = ? AND ta.userid = ?
+               ORDER BY st.sortorder",
+                [$confsubmissions->id, $userid]
+            );
+            if ($opentypes) {
+                writer::with_context($context)->export_data(
+                    ['submissiontypes'],
+                    (object) ['submissiontypes' => $opentypes]
+                );
+            }
 
             // Submissions owned by this user: export in full, including speakers and
             // optional-field answers attached to each one.
@@ -298,6 +340,15 @@ class provider implements
         }
 
         $DB->delete_records('confsubmissions_submission', ['confsubmissions' => $confsubmissions->id]);
+
+        // The types stay restricted: see \mod_confsubmissions\local\typeaccess.
+        $DB->delete_records_select(
+            'confsubmissions_typeaccess',
+            'userid IS NOT NULL AND submissiontypeid IN (
+                SELECT id FROM {confsubmissions_submissiontype} WHERE confsubmissions = ?
+            )',
+            [$confsubmissions->id]
+        );
     }
 
     /**
@@ -351,6 +402,12 @@ class provider implements
                     SELECT id FROM {confsubmissions_submission} WHERE confsubmissions = :instanceid
                 )',
                 ['userid' => $userid, 'instanceid' => $confsubmissions->id]
+            );
+
+            $DB->delete_records_select(
+                'confsubmissions_typeaccess',
+                'userid = ? AND submissiontypeid IN (SELECT id FROM {confsubmissions_submissiontype} WHERE confsubmissions = ?)',
+                [$userid, $confsubmissions->id]
             );
         }
     }
@@ -406,6 +463,12 @@ class provider implements
             "userid $usersql2 AND submissionid IN (
                 SELECT id FROM {confsubmissions_submission} WHERE confsubmissions = ?
             )",
+            array_merge($userparams2, [$confsubmissions->id])
+        );
+
+        $DB->delete_records_select(
+            'confsubmissions_typeaccess',
+            "userid $usersql2 AND submissiontypeid IN (SELECT id FROM {confsubmissions_submissiontype} WHERE confsubmissions = ?)",
             array_merge($userparams2, [$confsubmissions->id])
         );
     }

@@ -33,6 +33,7 @@ require_once($CFG->dirroot . '/mod/confsubmissions/lib.php');
 use mod_confsubmissions\api;
 use mod_confsubmissions\local\intro;
 use mod_confsubmissions\local\overview;
+use mod_confsubmissions\local\typeaccess;
 
 $id = required_param('id', PARAM_INT);
 // 0 (not '') is the "no filter" sentinel: optional_param() applies PARAM_INT
@@ -262,7 +263,10 @@ if ($links) {
 if ($canviewown) {
     echo $OUTPUT->heading(get_string('mysubmissions', 'mod_confsubmissions'), $headinglevel);
 
-    if ($cansubmit && $callisopen) {
+    $notypeopen = api::get_submission_types($cm->id) && !typeaccess::available($cm->id, (int) $USER->id);
+    if ($cansubmit && $callisopen && $notypeopen) {
+        echo $OUTPUT->notification(get_string('notypeopen', 'mod_confsubmissions'), 'info');
+    } else if ($cansubmit && $callisopen) {
         echo $OUTPUT->single_button(
             new moodle_url('/mod/confsubmissions/edit.php', ['id' => $cm->id]),
             get_string('newsubmission', 'mod_confsubmissions'),

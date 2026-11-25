@@ -18,6 +18,7 @@ namespace mod_confsubmissions\form;
 
 use mod_confsubmissions\api;
 use mod_confsubmissions\local\limits;
+use mod_confsubmissions\local\typeaccess;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -40,6 +41,11 @@ require_once($CFG->libdir . '/formslib.php');
  *   2026-07-05). Without it, a disabled day's checkbox still renders (every submitter
  *   sees the same set of days) but is shown disabled/greyed out and forced unchecked.
  *
+ * - existing: bool, true when editing a saved submission
+ * - currenttypeid: int, the type that submission has (always offered)
+ * - alltypes: bool, true for an organiser editing someone else's submission: every type
+ *   is offered, and the types' minimum numbers of speakers are not enforced
+ *
  * @package    mod_confsubmissions
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -57,6 +63,12 @@ class submission_form extends \moodleform {
      *      this field's presence/requiredness differs from trackid's). Set by definition().
      */
     protected $submissiontypeoptionids = [];
+
+    /** @var \stdClass[] The submission types offered, keyed by id; set by definition(). */
+    protected $submissiontypes = [];
+
+    /** @var bool Whether a submission type must be chosen; set by definition(). */
+    protected $requirestype = false;
 
     /** @var \stdClass[] This instance's optional-field configuration rows, set by definition(). */
     protected $fields = [];
@@ -104,11 +116,21 @@ class submission_form extends \moodleform {
         // least one; an instance with none configured yet must not block submissions on
         // a choice that does not exist (matches how an instance with zero tracks simply
         // never shows the trackid field as mandatory either).
-        $submissiontypes = api::get_submission_types($cmid);
+        //
+        // Only the types this submitter may choose now are offered, plus the one the
+        // submission already has; an organiser editing someone else's submission gets
+        // them all ('alltypes').
+        $alltypes = api::get_submission_types($cmid);
+        $currenttypeid = (int) ($this->_customdata['currenttypeid'] ?? 0);
+        $submissiontypes = !empty($this->_customdata['alltypes'])
+            ? $alltypes
+            : typeaccess::available($cmid, (int) $USER->id, $currenttypeid);
+        $this->submissiontypes = $submissiontypes;
+        $this->requirestype = $submissiontypes || ($alltypes && empty($this->_customdata['existing']));
         if ($submissiontypes) {
             $submissiontypeoptions = ['' => get_string('choosedots')];
             foreach ($submissiontypes as $submissiontype) {
-                $submissiontypeoptions[$submissiontype->id] = format_string($submissiontype->name);
+                $submissiontypeoptions[$submissiontype->id] = typeaccess::label($submissiontype);
             }
             $this->submissiontypeoptionids = array_map('intval', array_keys($submissiontypes));
             $mform->addElement(
@@ -394,9 +416,10 @@ class submission_form extends \moodleform {
             $errors['trackid'] = get_string('error:invalidtrack', 'mod_confsubmissions');
         }
 
-        if ($this->submissiontypeoptionids) {
-            // The field is only rendered (and only required) when the instance has at
-            // least one submission type configured -- see definition()'s docblock.
+        if ($this->requirestype) {
+            // Required when the instance has at least one submission type configured (see
+            // definition()), so a new submission with none open to this user is refused;
+            // an existing one that has no type and no choice of one may stay that way.
             $submissiontypeid = (int) ($data['submissiontypeid'] ?? 0);
             if (!in_array($submissiontypeid, $this->submissiontypeoptionids, true)) {
                 $errors['submissiontypeid'] = get_string('error:invalidsubmissiontype', 'mod_confsubmissions');
@@ -523,6 +546,21 @@ class submission_form extends \moodleform {
 
         if ($speakercount < 1) {
             $errors['speakersheader'] = get_string('error:needsspeaker', 'mod_confsubmissions');
+        }
+
+        // The chosen type's minimum number of speakers, counting different people. Not
+        // applied to an organiser correcting someone else's submission. Shown on the type,
+        // since formslib does not print an error set on a header.
+        $type = $this->submissiontypes[(int) ($data['submissiontypeid'] ?? 0)] ?? null;
+        if ($type && empty($this->_customdata['alltypes']) && !isset($errors['submissiontypeid'])) {
+            $named = typeaccess::count_speakers(self::extract_speakers((object) $data));
+            if ($named < (int) $type->minspeakers) {
+                $errors['submissiontypeid'] = get_string('error:toofewspeakers', 'mod_confsubmissions', (object) [
+                    'type'    => format_string($type->name),
+                    'minimum' => (int) $type->minspeakers,
+                    'count'   => $named,
+                ]);
+            }
         }
 
         return $errors;

@@ -485,5 +485,41 @@ function xmldb_confsubmissions_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026102300, 'confsubmissions');
     }
 
+    if ($oldversion < 2026112500) {
+        // Submission types: on/off switch, minimum speakers, restriction to users and groups.
+        $table = new xmldb_table('confsubmissions_submissiontype');
+        $fields = [
+            new xmldb_field('enabled', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1', 'sortorder'),
+            new xmldb_field('minspeakers', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'enabled'),
+            new xmldb_field('restricted', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'minspeakers'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        $table = new xmldb_table('confsubmissions_typeaccess');
+        if (!$dbman->table_exists($table)) {
+            $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+            $table->add_field('submissiontypeid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+            $table->add_field('groupid', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+            $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+            $table->add_key(
+                'submissiontypeid',
+                XMLDB_KEY_FOREIGN,
+                ['submissiontypeid'],
+                'confsubmissions_submissiontype',
+                ['id']
+            );
+            $table->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+            $table->add_key('groupid', XMLDB_KEY_FOREIGN, ['groupid'], 'groups', ['id']);
+            $dbman->create_table($table);
+        }
+
+        upgrade_mod_savepoint(true, 2026112500, 'confsubmissions');
+    }
+
     return true;
 }

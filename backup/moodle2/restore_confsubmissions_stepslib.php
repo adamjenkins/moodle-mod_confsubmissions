@@ -54,6 +54,10 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
             'confsubmissions_submissiontype',
             '/activity/confsubmissions/submissiontypes/submissiontype'
         );
+        $paths[] = new restore_path_element(
+            'confsubmissions_typeaccess',
+            '/activity/confsubmissions/submissiontypes/submissiontype/typeaccesses/typeaccess'
+        );
         $paths[] = new restore_path_element('confsubmissions_field', '/activity/confsubmissions/fields/field');
         $paths[] = new restore_path_element(
             'confsubmissions_notiftemplate',
@@ -168,8 +172,43 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
         // Same rule as api::validate_duration(): a positive whole number of minutes.
         $data->durationminutes = max(1, (int) ($data->durationminutes ?? 0));
 
+        // Backups made before these settings existed have none of them: the column defaults apply.
+        if (isset($data->minspeakers)) {
+            $data->minspeakers = max(0, (int) $data->minspeakers);
+        }
+
         $newitemid = $DB->insert_record('confsubmissions_submissiontype', $data);
         $this->set_mapping('confsubmissions_submissiontype', $oldid, $newitemid);
+    }
+
+    /**
+     * Restores a user or group a restricted submission type is open to. One that does not
+     * exist in the destination is dropped; the type stays restricted.
+     *
+     * @param array|stdClass $data The parsed typeaccess element
+     * @return void
+     */
+    protected function process_confsubmissions_typeaccess($data) {
+        global $DB;
+
+        $data = (object) $data;
+        $record = (object) ['submissiontypeid' => $this->get_new_parentid('confsubmissions_submissiontype')];
+        if (!empty($data->userid)) {
+            $record->userid = $this->get_mappingid('user', $data->userid) ?: null;
+        } else if (!empty($data->groupid)) {
+            $record->groupid = $this->get_mappingid('group', $data->groupid) ?: null;
+            if (
+                !$record->groupid
+                && $this->task->is_samesite()
+                && $DB->record_exists('groups', ['id' => $data->groupid, 'courseid' => $this->get_courseid()])
+            ) {
+                // Duplicating the activity within its course restores no groups.
+                $record->groupid = (int) $data->groupid;
+            }
+        }
+        if (!empty($record->userid) || !empty($record->groupid)) {
+            $DB->insert_record('confsubmissions_typeaccess', $record);
+        }
     }
 
     /**

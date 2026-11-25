@@ -35,6 +35,7 @@ use mod_confsubmissions\form\submission_form;
 use mod_confsubmissions\local\intro;
 use mod_confsubmissions\local\limits;
 use mod_confsubmissions\local\notifier;
+use mod_confsubmissions\local\typeaccess;
 
 $id = required_param('id', PARAM_INT);
 $submissionid = optional_param('submissionid', 0, PARAM_INT);
@@ -102,10 +103,16 @@ $customdata = [
     'showalldays'     => has_capability('mod/confsubmissions:manageform', $context),
 ];
 if ($submission) {
+    $customdata['existing'] = true;
+    $customdata['currenttypeid'] = (int) ($submission->submissiontypeid ?? 0);
+    $customdata['alltypes'] = $iseditany;
     $customdata['preferreddates'] = api::get_date_preferences($submission->id);
 }
 
-$mform = $callclosed ? null : new submission_form($pageurl, $customdata);
+// A new submission needs a type open to this user, when the activity has types at all.
+$notypeopen = !$submission && api::get_submission_types($cm->id) && !typeaccess::available($cm->id, (int) $USER->id);
+
+$mform = $callclosed || $notypeopen ? null : new submission_form($pageurl, $customdata);
 
 if ($mform && $submission) {
     $fields = api::get_fields($confsubmissions->id);
@@ -235,6 +242,12 @@ echo $OUTPUT->heading(
 
 if ($callclosed) {
     echo $OUTPUT->notification(get_string('callnotopen', 'mod_confsubmissions'), 'info');
+    echo $OUTPUT->footer();
+    exit;
+}
+
+if ($notypeopen) {
+    echo $OUTPUT->notification(get_string('notypeopen', 'mod_confsubmissions'), 'info');
     echo $OUTPUT->footer();
     exit;
 }

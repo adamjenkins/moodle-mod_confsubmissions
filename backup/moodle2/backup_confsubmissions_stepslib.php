@@ -62,8 +62,11 @@ class backup_confsubmissions_activity_structure_step extends backup_activity_str
 
         $submissiontypes = new backup_nested_element('submissiontypes');
         $submissiontype = new backup_nested_element('submissiontype', ['id'], [
-            'name', 'durationminutes', 'sortorder',
+            'name', 'durationminutes', 'sortorder', 'enabled', 'minspeakers', 'restricted',
         ]);
+
+        $typeaccesses = new backup_nested_element('typeaccesses');
+        $typeaccess = new backup_nested_element('typeaccess', ['id'], ['userid', 'groupid']);
 
         $fields = new backup_nested_element('fields');
         $field = new backup_nested_element('field', ['id'], [
@@ -103,6 +106,8 @@ class backup_confsubmissions_activity_structure_step extends backup_activity_str
 
         $confsubmissions->add_child($submissiontypes);
         $submissiontypes->add_child($submissiontype);
+        $submissiontype->add_child($typeaccesses);
+        $typeaccesses->add_child($typeaccess);
 
         $confsubmissions->add_child($fields);
         $fields->add_child($field);
@@ -130,6 +135,13 @@ class backup_confsubmissions_activity_structure_step extends backup_activity_str
             ['confsubmissions' => backup::VAR_PARENTID],
             'sortorder ASC'
         );
+        // Group rows are configuration; user rows name people, so they follow userinfo. A
+        // type whose rows are left out stays restricted (open to nobody until edited).
+        $typeaccess->set_source_sql(
+            'SELECT * FROM {confsubmissions_typeaccess} WHERE submissiontypeid = ?'
+                . ($userinfo ? '' : ' AND userid IS NULL'),
+            [backup::VAR_PARENTID]
+        );
         $field->set_source_table('confsubmissions_field', ['confsubmissions' => backup::VAR_PARENTID], 'sortorder ASC');
         $notiftemplate->set_source_table('confsubmissions_notiftemplate', ['confsubmissions' => backup::VAR_PARENTID]);
 
@@ -146,6 +158,8 @@ class backup_confsubmissions_activity_structure_step extends backup_activity_str
         // submissiontypeid/fieldid, which restore's own process_*() methods remap by
         // hand via set_mapping()/get_mappingid()).
         $submission->annotate_ids('user', 'userid');
+        $typeaccess->annotate_ids('user', 'userid');
+        $typeaccess->annotate_ids('group', 'groupid');
         $speaker->annotate_ids('user', 'userid');
 
         // Define file annotations.

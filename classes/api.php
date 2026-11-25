@@ -618,6 +618,7 @@ class api {
         global $DB;
 
         $DB->set_field('confsubmissions_submission', 'submissiontypeid', null, ['submissiontypeid' => $submissiontypeid]);
+        $DB->delete_records('confsubmissions_typeaccess', ['submissiontypeid' => $submissiontypeid]);
 
         return $DB->delete_records('confsubmissions_submissiontype', ['id' => $submissiontypeid]);
     }
