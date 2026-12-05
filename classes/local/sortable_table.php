@@ -100,7 +100,7 @@ class sortable_table extends \core_table\flexible_table {
     public function print(): void {
         foreach ($this->sorted_rows() as $row) {
             $data = [];
-            foreach ($this->columns as $column => $unused) {
+            foreach (array_keys($this->columns) as $column) {
                 $data[] = $row['cells'][$column] ?? '';
             }
             $this->add_data($data, $row['class']);

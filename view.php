@@ -344,15 +344,15 @@ if ($canviewall) {
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'id', 'value' => $cm->id]);
 
     $trackfilteroptions = [0 => get_string('alltracks', 'mod_confsubmissions')] + $tracknames;
-    echo html_writer::label(get_string('track', 'mod_confsubmissions'), 'menutrackid', false, ['class' => 'mr-1']);
-    echo html_writer::select($trackfilteroptions, 'trackid', $filtertrack, null, ['class' => 'mr-3']);
+    echo html_writer::label(get_string('track', 'mod_confsubmissions'), 'menutrackid', false, ['class' => 'me-1']);
+    echo html_writer::select($trackfilteroptions, 'trackid', $filtertrack, null, ['class' => 'me-3']);
 
     $statusfilteroptions = ['' => get_string('allstatuses', 'mod_confsubmissions')];
     foreach ($statuses as $status) {
         $statusfilteroptions[$status] = get_string('status_' . $status, 'mod_confsubmissions');
     }
-    echo html_writer::label(get_string('status', 'mod_confsubmissions'), 'menustatus', false, ['class' => 'mr-1']);
-    echo html_writer::select($statusfilteroptions, 'status', $filterstatus, null, ['class' => 'mr-3']);
+    echo html_writer::label(get_string('status', 'mod_confsubmissions'), 'menustatus', false, ['class' => 'me-1']);
+    echo html_writer::select($statusfilteroptions, 'status', $filterstatus, null, ['class' => 'me-3']);
 
     echo html_writer::empty_tag('input', [
         'type' => 'submit',

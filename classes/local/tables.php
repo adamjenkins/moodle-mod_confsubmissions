@@ -86,7 +86,7 @@ class tables {
             'track'        => get_string('track', 'mod_confsubmissions'),
             'status'       => get_string('status', 'mod_confsubmissions'),
             'timemodified' => get_string('lastmodified', 'mod_confsubmissions'),
-            'actions'      => html_writer::span(get_string('actions'), 'sr-only'),
+            'actions'      => html_writer::span(get_string('actions'), 'visually-hidden'),
         ], ['actions']);
 
         foreach ($submissions as $submission) {
@@ -155,10 +155,10 @@ class tables {
         $columns['status'] = get_string('status', 'mod_confsubmissions');
         $columns['timecreated'] = get_string('submitted', 'mod_confsubmissions');
         if ($caneditany) {
-            $columns['editactions'] = html_writer::span(get_string('actions'), 'sr-only');
+            $columns['editactions'] = html_writer::span(get_string('actions'), 'visually-hidden');
         }
         if ($candeleteany) {
-            $columns['deleteactions'] = html_writer::span(get_string('actions'), 'sr-only');
+            $columns['deleteactions'] = html_writer::span(get_string('actions'), 'visually-hidden');
         }
         $table = new sortable_table('all', $baseurl, $columns, ['editactions', 'deleteactions']);
 
@@ -249,7 +249,7 @@ class tables {
             'name'    => get_string('trackname', 'mod_confsubmissions'),
             'colour'  => get_string('trackcolour', 'mod_confsubmissions'),
             'icon'    => get_string('trackicon', 'mod_confsubmissions'),
-            'actions' => html_writer::span(get_string('actions'), 'sr-only'),
+            'actions' => html_writer::span(get_string('actions'), 'visually-hidden'),
         ], ['actions']);
 
         foreach ($tracks as $track) {
@@ -310,7 +310,7 @@ class tables {
             'duration'    => get_string('submissiontypeduration', 'mod_confsubmissions'),
             'minspeakers' => get_string('minspeakers', 'mod_confsubmissions'),
             'opento'      => get_string('opento', 'mod_confsubmissions'),
-            'actions'     => html_writer::span(get_string('actions'), 'sr-only'),
+            'actions'     => html_writer::span(get_string('actions'), 'visually-hidden'),
         ], ['actions']);
 
         $groupnames = array_map(
@@ -381,7 +381,7 @@ class tables {
             'name'     => get_string('fieldlabel', 'mod_confsubmissions'),
             'type'     => get_string('fieldtype', 'mod_confsubmissions'),
             'required' => get_string('fieldrequired', 'mod_confsubmissions'),
-            'actions'  => html_writer::span(get_string('actions'), 'sr-only'),
+            'actions'  => html_writer::span(get_string('actions'), 'visually-hidden'),
         ], ['actions']);
 
         foreach ($fields as $field) {

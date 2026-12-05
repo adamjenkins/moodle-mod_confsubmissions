@@ -296,7 +296,7 @@ class api {
      *
      * Unlike get_submissions_for_course(), this scopes to exactly one activity
      * instance, which is what the instance's own "all submissions" listing needs
-     * (a course can contain more than one Conference Submissions activity).
+     * (a course can contain more than one Conference submissions activity).
      *
      * @param int $confsubmissionsid The confsubmissions instance id
      * @param array $filters Optional filters; supports 'status', 'trackid' and 'userid'

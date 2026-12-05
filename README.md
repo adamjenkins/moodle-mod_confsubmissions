@@ -1,6 +1,6 @@
 # mod_confsubmissions
 
-**Conference Submissions** — a Moodle activity for running a call for abstracts.
+**Conference submissions** — a Moodle activity for running a call for abstracts.
 
 *Documentation: English (this file) · [日本語](README.ja.md)*
 
@@ -13,7 +13,7 @@ Part of the [Conference Tools](https://github.com/adamjenkins/moodle-conference-
 
 ## What it does
 
-Add a **Conference Submissions** activity to open a call for abstracts. Presenters submit a title, abstract and speakers; organisers configure what is collected and how it is categorised.
+Add a **Conference submissions** activity to open a call for abstracts. Presenters submit a title, abstract and speakers; organisers configure what is collected and how it is categorised.
 
 - **Open & close dates** — shown on the course page and in the activity header, as the quiz does; the activity page also shows the close date in large type above and below the description.
 - **Title & abstract limits** — a word limit for half-width text (English, romaji) and a full-width (Zenkaku) character limit for Japanese, each counting only its own script, enforced live as you type and again server-side.

@@ -27,7 +27,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once($CFG->dirroot . '/course/moodleform_mod.php');
 
 /**
- * Settings form for the Conference Submissions activity.
+ * Settings form for the Conference submissions activity.
  *
  * Covers only the instance-level limits and open/close window. Track
  * management (tracks.php), submission types (submissiontypes.php), and

@@ -1,8 +1,8 @@
 # camp listing manifest — descriptive content for your plugin's page.
 # Edit freely and commit; camp ingests this file at each tagged release.
 # Schema: https://camp-registry.org/schema/listing.schema.json
-name: Conference Submissions
-summary: 'Conference Submissions is a Moodle activity for running a call for abstracts, with custom questions, word or character limits and one list of every submission.'
+name: Conference submissions
+summary: 'Conference submissions is a Moodle activity for running a call for abstracts, with custom questions, word or character limits and one list of every submission.'
 description: |
   Opens a call for abstracts inside a Moodle course. Presenters submit a
   title, abstract, track, presentation type, speakers (enrolled users or

@@ -9,11 +9,20 @@
   submissions, the two overview tables (the total row stays last), tracks, submission types, optional fields and the
   course's activity index. Action columns do not sort. The sort is kept in the session, the core way
   (`\core_table\flexible_table`, through the new `local\sortable_table` and `local\tables`).
+- The plugin and activity names are in sentence case, "Conference submissions" (owner, 2026-12-06):
+  `pluginname`, `modulename`, `modulenameplural` and the strings that name the activity, the README files,
+  `composer.json`, `.camp/listing.yml` and two code comments.
+- Bootstrap 5 class names in place of the Bootstrap 4 ones that Moodle 5 keeps only in its deprecated
+  compatibility layer: `visually-hidden` for the action column headers, `me-1`/`me-3` on the view page's filter
+  form, `bg-secondary text-dark` on the primary-speaker badge.
 
 ### Added
 
 - Test generators for tracks and submissions (PHPUnit and Behat), a PHPUnit sort test per table
   (`tests/local/tables_test.php`) and a Behat scenario sorting All submissions by a click on Track.
+- A test that stored names reach every new table cell escaped, and that a tampered sort request (an unknown or
+  action column, punctuation in the column name, an odd direction, another table's parameter) changes nothing
+  (2026-12-06 preflight 5a).
 
 ## [0.1.8] - 2026-12-05
 

@@ -277,4 +277,60 @@ final class tables_test extends advanced_testcase {
         $this->sort_by('index', 'timeopen', SORT_DESC);
         $this->assertSame(['Call B', 'Call A'], $this->column(tables::index($url, $instances), 'name'));
     }
+
+    /**
+     * Stored names reach the new table cells escaped, and a tampered sort request (an
+     * unknown or action column, a column name with punctuation, an odd direction, another
+     * table's parameter) never changes the order or reaches anything but the PHP sort
+     * (2026-12-06 preflight 5a).
+     */
+    public function test_cells_are_escaped_and_hostile_sort_parameters_are_ignored(): void {
+        $iid = (int) $this->instance->id;
+        $payload = 'R&D <b>bold</b>';
+        $trackid = api::add_track($iid, $payload);
+        $typeid = api::add_submission_type($iid, $payload, 30);
+        $tracks = [$trackid => format_string($payload)];
+        $types = [$typeid => format_string($payload)];
+        $first = $this->add($payload, $trackid, $typeid, 'submitted', 200);
+        $second = $this->add('Plain', null, null, 'submitted', 100);
+        api::sync_speakers((int) $first->id, [['name' => $payload, 'email' => 'x@example.com']]);
+        $user = $this->getDataGenerator()->create_user(['firstname' => 'Theo & B', 'lastname' => 'R&D']);
+        api::sync_speakers((int) $second->id, [['userid' => (int) $user->id]]);
+        $all = [$first->id => $first, $second->id => $second];
+        $cm = get_coursemodule_from_instance('confsubmissions', $iid);
+        $context = \context_module::instance($cm->id);
+
+        $html = '';
+        ob_start();
+        tables::all_submissions($this->url, $cm, $all, $tracks, $types, true, true)->print();
+        tables::my_submissions($this->url, $cm, $context, array_values($all), $tracks, true)->print();
+        tables::tracks($this->url, api::get_tracks((int) $cm->id))->print();
+        tables::fields($this->url, [])->print();
+        overview::table([$trackid => ['submitted' => 1]], $tracks, 'Track', 'None', 'Caption', 'bytrack', $this->url)->print();
+        $html .= ob_get_clean();
+        $this->assertStringNotContainsString('<b>', $html);
+        $this->assertStringContainsString('R&amp;D', $html);
+        $this->assertStringNotContainsString('R&D', $html);
+
+        // A restricted type lists its users through s(fullname()).
+        \mod_confsubmissions\local\typeaccess::save($typeid, true, 0, true, [(int) $user->id]);
+        ob_start();
+        tables::submission_types($this->url, (int) $this->course->id, api::get_submission_types((int) $cm->id))->print();
+        $html = ob_get_clean();
+        $this->assertStringContainsString('Theo &amp; B R&amp;D', $html);
+        $this->assertStringNotContainsString('<b>', $html);
+
+        $build = fn() => tables::all_submissions($this->url, $cm, $all, $tracks, $types, true, true);
+        $default = ['R&amp;D bold', 'Plain'];
+        foreach (["title'; DROP TABLE x", 'nosuchcolumn', 'editactions', 'deleteactions', ''] as $column) {
+            $this->sort_by('all', $column, SORT_DESC);
+            $this->assertSame($default, $this->column($build(), 'title'), "tsort_all={$column}");
+        }
+        // Another table's parameter leaves this table alone.
+        $this->sort_by('mine', 'title', SORT_ASC);
+        $this->assertSame($default, $this->column($build(), 'title'));
+        // Any direction other than SORT_DESC sorts ascending.
+        $this->sort_by('all', 'timecreated', 999);
+        $this->assertSame(['Plain', 'R&amp;D bold'], $this->column($build(), 'title'));
+    }
 }
