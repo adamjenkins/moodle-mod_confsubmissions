@@ -1,15 +1,17 @@
 # Changes
 
-## v0.1.6
+## v0.1.7
 
-- *All submissions* now opens with an overview: the total number of submissions, then a table
-  by track and a table by presentation type, each split by status (submitted, accepted,
-  rejected, withdrawn) with a total row. Every track and type is listed, even with no
-  submissions; submissions without one are counted as "No track" or "No presentation type".
-- The submission page shows the presentation type.
-- A long activity description is folded to its first 10 lines with a "Show all" link on the
-  activity page, the submission form and the submission page. The management pages (tracks,
-  submission types, fields, notifications, disabled preferred days) no longer show the
-  description.
+- The organiser's *All submissions* table has a Presentation type column after Track, unless
+  the activity has no presentation types and no listed submission has one.
+- Submission types can be switched off and on (an icon in the list, and a setting). A disabled
+  type cannot be chosen for a new submission; existing submissions keep it.
+- A submission type can be restricted to chosen course users and groups. With no type open to a
+  user, the page says so instead of offering a new submission. An organiser editing someone
+  else's submission can still choose any type.
+- A submission type can require a minimum number of speakers (e.g. 3 for a roundtable): the form
+  refuses a submission naming fewer different people, and shows the minimum beside the type.
+- The new settings are kept by backup and restore, and the type restrictions are included in the
+  privacy export.
 
 See `changelog.md` for the full development history.

@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.7] - 2026-12-05
 
 ### Added
 
@@ -13,6 +13,9 @@
   submission can still choose any type.
 - A submission type can require a minimum number of speakers (e.g. 3 for a roundtable): the form
   refuses a submission naming fewer different people, and shows the minimum beside the type.
+- Backup and restore carry the new type settings and the `confsubmissions_typeaccess` rows (user
+  rows only with user data); the privacy provider declares that table and exports, deletes and
+  lists the users a type is restricted to.
 
 ## [0.1.6] - 2026-11-23
 
