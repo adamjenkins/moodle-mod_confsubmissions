@@ -44,6 +44,8 @@ export const transport = (selector, query, callback, failure) => {
             cmid: cmid,
             query: query,
         },
+    // The autocomplete transport API is callback-based: core/form-autocomplete passes both.
+    // eslint-disable-next-line promise/no-callback-in-promise
     }])[0].then(callback).catch(failure);
 };
 

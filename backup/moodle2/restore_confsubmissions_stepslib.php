@@ -141,6 +141,8 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
         $data = (object) $data;
         $oldid = $data->id;
         $data->confsubmissions = $this->get_new_parentid('confsubmissions');
+        // Cleaned as track_form cleans it (2026-12-05 preflight 3a).
+        $data->name = clean_param($data->name ?? '', PARAM_TEXT);
 
         // A backup file is untrusted input: apply the same allowlists api::add_track()
         // enforces, since tracks.php puts the colour into an inline style (2026-10-28
@@ -171,6 +173,13 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
         $data->confsubmissions = $this->get_new_parentid('confsubmissions');
         // Same rule as api::validate_duration(): a positive whole number of minutes.
         $data->durationminutes = max(1, (int) ($data->durationminutes ?? 0));
+        // Cleaned as submissiontype_form cleans them (2026-12-05 preflight 3a).
+        $data->name = clean_param($data->name ?? '', PARAM_TEXT);
+        foreach (['enabled', 'restricted'] as $flag) {
+            if (isset($data->$flag)) {
+                $data->$flag = empty($data->$flag) ? 0 : 1;
+            }
+        }
 
         // Backups made before these settings existed have none of them: the column defaults apply.
         if (isset($data->minspeakers)) {
@@ -228,6 +237,10 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
         if (!in_array($data->type ?? '', confsubmissions_field_types(), true)) {
             $data->type = 'text';
         }
+        // Cleaned as field_form cleans them (2026-12-05 preflight 3a).
+        $data->name = clean_param($data->name ?? '', PARAM_TEXT);
+        $data->options = isset($data->options) ? clean_param($data->options, PARAM_TEXT) : null;
+        $data->required = empty($data->required) ? 0 : 1;
 
         $newitemid = $DB->insert_record('confsubmissions_field', $data);
         $this->set_mapping('confsubmissions_field', $oldid, $newitemid);
@@ -244,6 +257,19 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
 
         $data = (object) $data;
         $data->confsubmissions = $this->get_new_parentid('confsubmissions');
+
+        // Only the notification types this plugin sends, and a known text format
+        // (2026-12-05 preflight 3a). The body stays HTML: notifications.php writes it
+        // without cleaning, and restoring needs moodle/restore:restoreactivity, which
+        // carries RISK_XSS like managenotifications.
+        if (!in_array($data->notiftype ?? '', \mod_confsubmissions\local\notifier::NOTIF_TYPES, true)) {
+            return;
+        }
+        $formats = [FORMAT_MOODLE, FORMAT_HTML, FORMAT_PLAIN, FORMAT_MARKDOWN];
+        if (!in_array((string) ($data->bodyformat ?? ''), array_map('strval', $formats), true)) {
+            $data->bodyformat = FORMAT_HTML;
+        }
+        $data->subject = clean_param($data->subject ?? '', PARAM_TEXT);
 
         $DB->insert_record('confsubmissions_notiftemplate', $data);
     }
@@ -262,6 +288,15 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
         $oldid = $data->id;
         $data->confsubmissions = $this->get_new_parentid('confsubmissions');
         $data->userid = $this->get_mappingid('user', $data->userid);
+        if (!$data->userid) {
+            // The submitter did not come across with the backup: skip the submission
+            // rather than store it with user id 0 (2026-12-05 preflight 3a). Its
+            // speakers, answers and preferences have no parent mapping and are skipped too.
+            return;
+        }
+        // Cleaned as submission_form cleans them.
+        $data->title = clean_param($data->title ?? '', PARAM_TEXT);
+        $data->abstract = clean_param($data->abstract ?? '', PARAM_TEXT);
 
         // Null (rather than 0/false) when the referenced track/type wasn't included in
         // this backup/restore -- matches the columns' own NOTNULL="false" schema, and
@@ -300,9 +335,18 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
 
         $data = (object) $data;
         $data->submissionid = $this->get_new_parentid('confsubmissions_submission');
+        if (!$data->submissionid) {
+            return;
+        }
         if (!empty($data->userid)) {
             $data->userid = $this->get_mappingid('user', $data->userid) ?: null;
         }
+        // Cleaned as submission_form and api::sync_speakers() would (2026-12-05 preflight 3a).
+        if (!in_array($data->role ?? '', ['primary', 'co-presenter'], true)) {
+            $data->role = 'co-presenter';
+        }
+        $data->name = isset($data->name) ? clean_param($data->name, PARAM_TEXT) : null;
+        $data->email = !empty($data->email) && validate_email($data->email) ? $data->email : null;
 
         $DB->insert_record('confsubmissions_speaker', $data);
     }
@@ -318,6 +362,9 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
 
         $data = (object) $data;
         $data->submissionid = $this->get_new_parentid('confsubmissions_submission');
+        if (!$data->submissionid) {
+            return;
+        }
         $newfieldid = $this->get_mappingid('confsubmissions_field', $data->fieldid);
         if (!$newfieldid) {
             // The field this answer belongs to wasn't included in this backup/restore
@@ -340,6 +387,9 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
 
         $data = (object) $data;
         $data->submissionid = $this->get_new_parentid('confsubmissions_submission');
+        if (!$data->submissionid) {
+            return;
+        }
         // Moved like the conference days and disabled days (api::shift_day(): whole
         // days, DST-safe), so a kept preference still matches a restored conference day.
         $data->prefdate = \mod_confsubmissions\api::shift_day(

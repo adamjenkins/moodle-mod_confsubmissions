@@ -59,7 +59,9 @@ if ($submissionid) {
     }
     $isowner = (int) $submission->userid === (int) $USER->id;
     if (!api::can_edit_submission($submission, $context)) {
-        throw new \moodle_exception('error:notowner', 'mod_confsubmissions');
+        // The owner of a decided submission is told why, not that they do not own it.
+        $reason = $isowner && api::is_decided($submission) ? 'decidedlocked' : 'error:notowner';
+        throw new \moodle_exception($reason, 'mod_confsubmissions');
     }
     // The can_edit_submission() check already folds in the owner's 'submit' check (an owner
     // whose 'submit' capability has since been revoked returns false from it, same
@@ -279,12 +281,9 @@ foreach ($countedfields as $fieldname => $conf) {
     }
 }
 
-$PAGE->requires->js_call_amd('mod_confsubmissions/speaker_order', 'init', [
-    get_string('speakerno', 'mod_confsubmissions', '{no}'),
-    get_string('primaryspeaker', 'mod_confsubmissions'),
-    get_string('speakerposition', 'mod_confsubmissions'),
-    get_string('removespeaker', 'mod_confsubmissions', '{no}'),
-]);
+// The module fetches its own labels, so these arguments never grow with the language
+// (2026-12-05 preflight 6g).
+$PAGE->requires->js_call_amd('mod_confsubmissions/speaker_order', 'init');
 
 $mform->display();
 

@@ -54,6 +54,9 @@ class submission_form extends \moodleform {
     /** @var int Maximum number of speaker rows (primary + co-presenters) a submission may have. */
     const MAX_SPEAKERS = 10;
 
+    /** @var int The length of the char columns a submission's title and speakers are stored in. */
+    const MAX_TEXT_LENGTH = 255;
+
     /** @var int[] Valid trackid option keys for this instance, including 0 ("no track"); set by definition(). */
     protected $trackoptionids = [];
 
@@ -159,10 +162,11 @@ class submission_form extends \moodleform {
                     $mform->setType($elname, PARAM_TEXT);
                     break;
                 case 'menu':
-                    $choices = array_combine(
-                        confsubmissions_parse_field_options($field->options),
-                        confsubmissions_parse_field_options($field->options)
-                    );
+                    // Option texts are printed unescaped by core's select template, so
+                    // they are escaped here (2026-12-05 preflight 2a); the values stay raw
+                    // for validation() to compare against.
+                    $fieldoptions = confsubmissions_parse_field_options($field->options);
+                    $choices = array_combine($fieldoptions, array_map('s', $fieldoptions));
                     $mform->addElement('select', $elname, $label, ['' => get_string('choosedots')] + $choices);
                     $mform->setType($elname, PARAM_TEXT);
                     break;
@@ -172,6 +176,8 @@ class submission_form extends \moodleform {
                     break;
                 case 'number':
                     $mform->addElement('text', $elname, $label, ['size' => 10]);
+                    // Not PARAM_FLOAT, which turns a blank answer into 0; validation()
+                    // checks is_numeric().
                     $mform->setType($elname, PARAM_RAW_TRIMMED);
                     break;
                 case 'date':
@@ -312,12 +318,13 @@ class submission_form extends \moodleform {
         // for every co-presenter (caught live: adding two co-presenter rows showed
         // "Admin User" selected on both, when neither had actually been chosen).
         $useroptions = [0 => ''];
-        $useroptions[(int) $USER->id] = fullname($USER);
+        // Escaped: core's autocomplete template prints an option's text unescaped.
+        $useroptions[(int) $USER->id] = s(fullname($USER));
         foreach ($speakers as $speaker) {
             if (!empty($speaker->userid) && !isset($useroptions[(int) $speaker->userid])) {
                 $speakeruser = \core_user::get_user($speaker->userid);
                 if ($speakeruser) {
-                    $useroptions[(int) $speaker->userid] = fullname($speakeruser);
+                    $useroptions[(int) $speaker->userid] = s(fullname($speakeruser));
                 }
             }
         }
@@ -363,6 +370,8 @@ class submission_form extends \moodleform {
             // value (edit.php) or PHP/HTML's natural "unchecked" (new submission) apply.
             'speakermanual'   => ['type' => PARAM_BOOL],
             'speakername'     => ['type' => PARAM_TEXT],
+            // Not PARAM_EMAIL, which blanks an invalid address before validation() can
+            // report it; validation() checks validate_email().
             'speakeremail'    => ['type' => PARAM_RAW_TRIMMED],
             'speakerposition' => ['type' => PARAM_INT],
         ];
@@ -465,12 +474,18 @@ class submission_form extends \moodleform {
             }
         }
 
+        // The title column is char(255): longer is a form error, not a database error
+        // (2026-12-05 preflight 1d), whatever limits the activity sets of its own.
+        if (\core_text::strlen((string) ($data['title'] ?? '')) > self::MAX_TEXT_LENGTH) {
+            $errors['title'] = get_string('maximumchars', '', self::MAX_TEXT_LENGTH);
+        }
+
         $titleviolation = self::describe_limit_violations(
             $data['title'] ?? '',
             (int) ($cs->titlemaxwords ?? 0),
             (int) ($cs->titlemaxchars ?? 0)
         );
-        if ($titleviolation !== '') {
+        if ($titleviolation !== '' && !isset($errors['title'])) {
             $errors['title'] = get_string('error:titletoolong', 'mod_confsubmissions', $titleviolation);
         }
 
@@ -521,11 +536,16 @@ class submission_form extends \moodleform {
             $ismanual = !empty($data['speakermanual'][$i]);
 
             if ($ismanual) {
-                if (trim((string) ($data['speakername'][$i] ?? '')) === '') {
+                $name = trim((string) ($data['speakername'][$i] ?? ''));
+                if ($name === '') {
                     $errors['speakername[' . $i . ']'] = get_string('required');
+                } else if (\core_text::strlen($name) > self::MAX_TEXT_LENGTH) {
+                    $errors['speakername[' . $i . ']'] = get_string('maximumchars', '', self::MAX_TEXT_LENGTH);
                 }
                 $email = trim((string) ($data['speakeremail'][$i] ?? ''));
-                if ($email !== '' && !validate_email($email)) {
+                if (\core_text::strlen($email) > self::MAX_TEXT_LENGTH) {
+                    $errors['speakeremail[' . $i . ']'] = get_string('maximumchars', '', self::MAX_TEXT_LENGTH);
+                } else if ($email !== '' && !validate_email($email)) {
                     $errors['speakeremail[' . $i . ']'] = get_string('invalidemail');
                 }
             } else if (empty($data['speakeruserid'][$i])) {

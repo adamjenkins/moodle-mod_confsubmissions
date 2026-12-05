@@ -73,9 +73,28 @@ class notiftemplate_form extends \moodleform {
             null,
             $editoroptions
         );
+        // Editor HTML, kept raw on purpose: only managenotifications (RISK_XSS) writes it,
+        // and it is sent as the notification's HTML body.
         $mform->setType('body', PARAM_RAW);
         $mform->addHelpButton('body', 'notifbody', 'mod_confsubmissions');
 
         $this->add_action_buttons();
+    }
+
+    /**
+     * Server-side validation: the subject column is char(255) (2026-12-05 preflight 1d).
+     *
+     * @param array $data Submitted form data
+     * @param array $files Uploaded files
+     * @return array Errors keyed by field name
+     */
+    public function validation($data, $files) {
+        $errors = parent::validation($data, $files);
+
+        if (\core_text::strlen((string) ($data['subject'] ?? '')) > 255) {
+            $errors['subject'] = get_string('maximumchars', '', 255);
+        }
+
+        return $errors;
     }
 }

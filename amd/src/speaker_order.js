@@ -15,6 +15,7 @@
 
 import $ from 'jquery';
 import SortableList from 'core/sortable_list';
+import {getStrings} from 'core/str';
 
 /**
  * Restructures the submission form's repeated "Speakers" fields into one visual
@@ -155,17 +156,24 @@ const buildCoPresenterCard = (index, reorderlabel) => {
 /**
  * Restructures the form and wires up drag-and-drop reordering.
  *
- * @param {String} labeltemplate get_string('speakerno', 'mod_confsubmissions', '{no}')
- * @param {String} primarylabel get_string('primaryspeaker', 'mod_confsubmissions')
- * @param {String} reorderlabel get_string('speakerposition', 'mod_confsubmissions')
- * @param {String} removelabeltemplate get_string('removespeaker', 'mod_confsubmissions', '{no}')
+ * The labels are fetched here rather than passed from PHP, so the js_call_amd()
+ * arguments never grow with the language (2026-12-05 preflight 6g).
+ *
+ * @returns {Promise<void>}
  */
-export const init = (labeltemplate, primarylabel, reorderlabel, removelabeltemplate) => {
+export const init = async() => {
     const repeatsInput = document.querySelector('[name="speakerrepeats"]');
     const firstField = document.querySelector('[name="speakeruserid[0]"]');
     if (!repeatsInput || !firstField) {
         return;
     }
+
+    const [labeltemplate, primarylabel, reorderlabel, removelabeltemplate] = await getStrings([
+        {key: 'speakerno', component: 'mod_confsubmissions', param: '{no}'},
+        {key: 'primaryspeaker', component: 'mod_confsubmissions'},
+        {key: 'speakerposition', component: 'mod_confsubmissions'},
+        {key: 'removespeaker', component: 'mod_confsubmissions', param: '{no}'},
+    ]);
 
     const count = parseInt(repeatsInput.value, 10) || 0;
     const anchorFitem = closestFitem(firstField);
@@ -199,7 +207,6 @@ export const init = (labeltemplate, primarylabel, reorderlabel, removelabeltempl
     renumber(sortableContainer, labeltemplate, removelabeltemplate);
 
     if (sortableContainer.children.length > 1) {
-        // eslint-disable-next-line no-new
         new SortableList('.mod_confsubmissions-speaker-sortable');
         $(sortableContainer).on(
             SortableList.EVENTS.DROP,

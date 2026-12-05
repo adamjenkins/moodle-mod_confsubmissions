@@ -84,6 +84,10 @@ class api {
      * regardless of ownership (user request, 2026-07-07 -- "editing teachers should
      * also be able to edit any submission... especially the selected track").
      *
+     * Once a decision is recorded (accepted or rejected) the owner can no longer edit it,
+     * so what was decided on is what stays; an editany holder still can (2026-12-05
+     * preflight 7b).
+     *
      * @param \stdClass $submission The confsubmissions_submission record
      * @param \context $context The confsubmissions module context
      * @param int|null $userid The user to check; defaults to the current $USER
@@ -95,10 +99,70 @@ class api {
         $userid = $userid ?? (int) $USER->id;
 
         if ((int) $submission->userid === $userid) {
-            return has_capability('mod/confsubmissions:submit', $context, $userid);
+            return !self::is_decided($submission) && has_capability('mod/confsubmissions:submit', $context, $userid);
         }
 
         return has_capability('mod/confsubmissions:editany', $context, $userid);
+    }
+
+    /**
+     * Whether a decision has been recorded on a submission (accepted or rejected).
+     *
+     * @param \stdClass $submission The confsubmissions_submission record
+     * @return bool
+     */
+    public static function is_decided(\stdClass $submission): bool {
+        return in_array($submission->status, ['accepted', 'rejected'], true);
+    }
+
+    /**
+     * Whether $userid may withdraw $submission: only its owner, holding
+     * mod/confsubmissions:submit, and only while it is not already withdrawn.
+     *
+     * @param \stdClass $submission The confsubmissions_submission record
+     * @param \context $context The confsubmissions module context
+     * @param int|null $userid The user to check; defaults to the current $USER
+     * @return bool
+     */
+    public static function can_withdraw_submission(\stdClass $submission, \context $context, ?int $userid = null): bool {
+        global $USER;
+
+        $userid = $userid ?? (int) $USER->id;
+
+        return (int) $submission->userid === $userid
+            && $submission->status !== 'withdrawn'
+            && has_capability('mod/confsubmissions:submit', $context, $userid);
+    }
+
+    /**
+     * Whether $userid may unwithdraw $submission: a holder of mod/confsubmissions:editany,
+     * and only while it is withdrawn.
+     *
+     * @param \stdClass $submission The confsubmissions_submission record
+     * @param \context $context The confsubmissions module context
+     * @param int|null $userid The user to check; defaults to the current $USER
+     * @return bool
+     */
+    public static function can_unwithdraw_submission(\stdClass $submission, \context $context, ?int $userid = null): bool {
+        global $USER;
+
+        $userid = $userid ?? (int) $USER->id;
+
+        return $submission->status === 'withdrawn' && has_capability('mod/confsubmissions:editany', $context, $userid);
+    }
+
+    /**
+     * Whether $userid may permanently delete submissions in this activity
+     * (mod/confsubmissions:deleteany, managers only by default).
+     *
+     * @param \context $context The confsubmissions module context
+     * @param int|null $userid The user to check; defaults to the current $USER
+     * @return bool
+     */
+    public static function can_delete_submission(\context $context, ?int $userid = null): bool {
+        global $USER;
+
+        return has_capability('mod/confsubmissions:deleteany', $context, $userid ?? (int) $USER->id);
     }
 
     /**

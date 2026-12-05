@@ -86,6 +86,9 @@ class provider implements
             'userid'           => 'privacy:metadata:confsubmissions_typeaccess:userid',
         ], 'privacy:metadata:confsubmissions_typeaccess');
 
+        // Submission notifications are sent with message_send() (classes/local/notifier.php).
+        $collection->add_subsystem_link('core_message', [], 'privacy:metadata:core_message');
+
         return $collection;
     }
 

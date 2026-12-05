@@ -87,6 +87,49 @@ final class notifier_test extends advanced_testcase {
     }
 
     /**
+     * A speaker who has blocked the submitter is not sent the "submission made"
+     * notification the submitter's choice of speakers would trigger; the other speakers
+     * still are (2026-12-05 preflight 7h).
+     */
+    public function test_notify_submission_created_skips_speakers_who_blocked_the_submitter(): void {
+        $this->resetAfterTest();
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course(['summary' => '']);
+        $confsubmissions = $this->getDataGenerator()->create_module('confsubmissions', ['course' => $course->id]);
+        $DB->set_field('confsubmissions', 'notificationsenabled', 1, ['id' => $confsubmissions->id]);
+        $submitter = $this->getDataGenerator()->create_user();
+        $blocker = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        \core_message\api::block_user((int) $blocker->id, (int) $submitter->id);
+
+        $submissionid = (int) $DB->insert_record('confsubmissions_submission', (object) [
+            'confsubmissions' => $confsubmissions->id,
+            'userid'          => $submitter->id,
+            'title'           => 'A talk',
+            'abstract'        => 'An abstract.',
+            'status'          => 'submitted',
+            'timecreated'     => time(),
+            'timemodified'    => time(),
+        ]);
+        api::sync_speakers($submissionid, [
+            ['userid' => $submitter->id],
+            ['userid' => $blocker->id],
+            ['userid' => $other->id],
+        ]);
+
+        $sink = $this->redirectMessages();
+        notifier::notify_submission_created($submissionid);
+        $messages = $sink->get_messages_by_component_and_type('mod_confsubmissions', 'submissioncreated');
+
+        $recipients = array_map('intval', array_column($messages, 'useridto'));
+        sort($recipients);
+        $expected = [(int) $submitter->id, (int) $other->id];
+        sort($expected);
+        $this->assertSame($expected, $recipients);
+    }
+
+    /**
      * Withdrawing a submission notifies every editingteacher in the course, not the
      * speakers.
      */

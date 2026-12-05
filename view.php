@@ -104,14 +104,17 @@ if ($withdrawid) {
     if (!$submission || $submission->confsubmissions != $confsubmissions->id) {
         throw new \moodle_exception('invalidrecord', 'error', '', 'confsubmissions_submission');
     }
-    if ((int) $submission->userid !== (int) $USER->id) {
-        throw new \moodle_exception('error:notowner', 'mod_confsubmissions');
-    }
-    require_capability('mod/confsubmissions:submit', $context);
-    // The UI hides Withdraw on a withdrawn row; a replayed URL must not withdraw it
-    // again (2026-10-28 audit F4, mirrors the unwithdraw check below).
-    if ($submission->status === 'withdrawn') {
-        throw new \moodle_exception('error:alreadywithdrawn', 'mod_confsubmissions');
+    // The rule is api::can_withdraw_submission() (owner, :submit, not already withdrawn);
+    // the checks below only pick the message. The UI hides Withdraw on a withdrawn row; a
+    // replayed URL must not withdraw it again (2026-10-28 audit F4).
+    if (!api::can_withdraw_submission($submission, $context)) {
+        if ((int) $submission->userid !== (int) $USER->id) {
+            throw new \moodle_exception('error:notowner', 'mod_confsubmissions');
+        }
+        if ($submission->status === 'withdrawn') {
+            throw new \moodle_exception('error:alreadywithdrawn', 'mod_confsubmissions');
+        }
+        require_capability('mod/confsubmissions:submit', $context);
     }
 
     if (!$confirm) {
@@ -143,7 +146,7 @@ if ($unwithdrawid) {
     if (!$submission || $submission->confsubmissions != $confsubmissions->id) {
         throw new \moodle_exception('invalidrecord', 'error', '', 'confsubmissions_submission');
     }
-    if ($submission->status !== 'withdrawn') {
+    if (!api::can_unwithdraw_submission($submission, $context)) {
         throw new \moodle_exception('error:notwithdrawn', 'mod_confsubmissions');
     }
 
@@ -171,7 +174,9 @@ if ($unwithdrawid) {
 // excluded per explicit user feedback, 2026-07-05).
 if ($deleteid) {
     require_sesskey();
-    require_capability('mod/confsubmissions:deleteany', $context);
+    if (!api::can_delete_submission($context)) {
+        require_capability('mod/confsubmissions:deleteany', $context);
+    }
 
     $submission = api::get_submission($deleteid);
     if (!$submission || $submission->confsubmissions != $confsubmissions->id) {
@@ -289,8 +294,11 @@ if ($canviewown) {
         ];
         $table->attributes['class'] = 'generaltable';
 
+        $anydecided = false;
         foreach ($mine as $submission) {
-            $editable = $callisopen;
+            // A decided submission can no longer be edited by its owner (api::can_edit_submission()).
+            $editable = $callisopen && api::can_edit_submission($submission, $context);
+            $anydecided = $anydecided || api::is_decided($submission);
             $viewurl = new moodle_url('/mod/confsubmissions/submission.php', [
                 'id' => $cm->id,
                 'submissionid' => $submission->id,
@@ -301,7 +309,7 @@ if ($canviewown) {
             $actionlabel = $editable ? get_string('edit') : get_string('view');
 
             $actions = [html_writer::link($actionurl, $actionlabel)];
-            if ($submission->status !== 'withdrawn') {
+            if (api::can_withdraw_submission($submission, $context)) {
                 $withdrawurl = new moodle_url($pageurl, ['withdraw' => $submission->id, 'sesskey' => sesskey()]);
                 $actions[] = html_writer::link($withdrawurl, get_string('withdraw', 'mod_confsubmissions'));
             }
@@ -316,6 +324,9 @@ if ($canviewown) {
         }
 
         echo html_writer::table($table);
+        if ($anydecided) {
+            echo html_writer::tag('p', get_string('decidedlocked', 'mod_confsubmissions'), ['class' => 'text-muted']);
+        }
     } else {
         echo $OUTPUT->notification(get_string('nosubmissionsyet', 'mod_confsubmissions'), 'info');
     }

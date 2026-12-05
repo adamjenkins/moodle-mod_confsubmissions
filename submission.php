@@ -101,5 +101,9 @@ intro::collapse_in_header($PAGE, $confsubmissions, $cm);
 
 // The activity name is already shown by core's page/activity header (see view.php).
 echo $OUTPUT->header();
+if ($isowner && api::is_decided($submission)) {
+    // Why the owner has no Edit button (api::can_edit_submission()).
+    echo $OUTPUT->notification(get_string('decidedlocked', 'mod_confsubmissions'), 'info');
+}
 echo $OUTPUT->render($detail);
 echo $OUTPUT->footer();

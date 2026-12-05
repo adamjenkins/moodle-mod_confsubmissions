@@ -248,6 +248,106 @@ final class restore_confsubmissions_test extends \restore_date_testcase {
     }
 
     /**
+     * Text and enumerated values a crafted backup could carry are cleaned on restore as
+     * the forms clean them (2026-12-05 preflight 3a): tags are stripped from names,
+     * options, titles and abstracts, flags become 0/1, an unknown notification type or
+     * speaker role is refused, an invalid email is dropped, and a submission whose user
+     * did not come across is skipped instead of being stored with user id 0.
+     */
+    public function test_restore_cleans_text_and_enumerated_values(): void {
+        global $DB;
+
+        [$course, $confsubmissions] = $this->create_course_and_module('confsubmissions');
+        $DB->insert_record('confsubmissions_track', (object) [
+            'confsubmissions' => $confsubmissions->id,
+            'name'            => '<b>Security</b>',
+            'sortorder'       => 0,
+        ]);
+        $DB->insert_record('confsubmissions_submissiontype', (object) [
+            'confsubmissions' => $confsubmissions->id,
+            'name'            => '<i>Workshop</i>',
+            'durationminutes' => 30,
+            'sortorder'       => 0,
+            'enabled'         => 5,
+        ]);
+        $DB->insert_record('confsubmissions_field', (object) [
+            'confsubmissions' => $confsubmissions->id,
+            'name'            => '<b>Area</b>',
+            'type'            => 'menu',
+            'options'         => "A<script>x</script>\nB",
+            'required'        => 7,
+            'sortorder'       => 0,
+        ]);
+        foreach (['created', 'bogus'] as $notiftype) {
+            $DB->insert_record('confsubmissions_notiftemplate', (object) [
+                'confsubmissions' => $confsubmissions->id,
+                'notiftype'       => $notiftype,
+                'subject'         => 'Subject',
+                'body'            => 'Body',
+                'bodyformat'      => 99,
+                'timecreated'     => time(),
+                'timemodified'    => time(),
+            ]);
+        }
+        $submitter = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $submissionid = $DB->insert_record('confsubmissions_submission', (object) [
+            'confsubmissions' => $confsubmissions->id,
+            'userid'          => $submitter->id,
+            'title'           => '<b>Talk</b>',
+            'abstract'        => '<i>Abstract</i>',
+            'status'          => 'submitted',
+            'timecreated'     => time(),
+            'timemodified'    => time(),
+        ]);
+        $DB->insert_record('confsubmissions_speaker', (object) [
+            'submissionid' => $submissionid,
+            'name'         => 'Manual speaker',
+            'email'        => 'not an email',
+            'role'         => 'bogus',
+            'sortorder'    => 0,
+        ]);
+        // A submission whose user does not exist, so restore has no mapping for it.
+        $DB->insert_record('confsubmissions_submission', (object) [
+            'confsubmissions' => $confsubmissions->id,
+            'userid'          => 987654321,
+            'title'           => 'Ghost talk',
+            'abstract'        => '',
+            'status'          => 'submitted',
+            'timecreated'     => time(),
+            'timemodified'    => time(),
+        ]);
+
+        $newcourseid = $this->backup_and_restore($course);
+        $newinstance = $DB->get_record('confsubmissions', ['course' => $newcourseid], '*', MUST_EXIST);
+
+        $track = $DB->get_record('confsubmissions_track', ['confsubmissions' => $newinstance->id], '*', MUST_EXIST);
+        $this->assertSame('Security', $track->name);
+
+        $type = $DB->get_record('confsubmissions_submissiontype', ['confsubmissions' => $newinstance->id], '*', MUST_EXIST);
+        $this->assertSame('Workshop', $type->name);
+        $this->assertSame(1, (int) $type->enabled);
+
+        $field = $DB->get_record('confsubmissions_field', ['confsubmissions' => $newinstance->id], '*', MUST_EXIST);
+        $this->assertSame('Area', $field->name);
+        $this->assertStringNotContainsString('<', $field->options);
+        $this->assertSame(1, (int) $field->required);
+
+        $templates = $DB->get_records('confsubmissions_notiftemplate', ['confsubmissions' => $newinstance->id]);
+        $this->assertSame(['created'], array_values(array_column($templates, 'notiftype')));
+        $this->assertSame((int) FORMAT_HTML, (int) reset($templates)->bodyformat);
+
+        $submissions = $DB->get_records('confsubmissions_submission', ['confsubmissions' => $newinstance->id]);
+        $this->assertCount(1, $submissions);
+        $submission = reset($submissions);
+        $this->assertSame('Talk', $submission->title);
+        $this->assertSame('Abstract', $submission->abstract);
+
+        $speaker = $DB->get_record('confsubmissions_speaker', ['submissionid' => $submission->id], '*', MUST_EXIST);
+        $this->assertSame('co-presenter', $speaker->role);
+        $this->assertNull($speaker->email);
+    }
+
+    /**
      * Instance configuration (tracks, submission types, optional fields) is included
      * in the backup even when 'userinfo' is off -- only submissions (and everything
      * attached to one) are gated on that setting.

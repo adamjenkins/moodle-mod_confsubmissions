@@ -118,6 +118,9 @@ class submissiontype_form extends \moodleform {
 
         if (trim((string) ($data['name'] ?? '')) === '') {
             $errors['name'] = get_string('required');
+        } else if (\core_text::strlen((string) $data['name']) > 255) {
+            // The maxlength rule above is client-only; the column is char(255).
+            $errors['name'] = get_string('maximumchars', '', 255);
         }
 
         if ((int) ($data['durationminutes'] ?? 0) <= 0) {

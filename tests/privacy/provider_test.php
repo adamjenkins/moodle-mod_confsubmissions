@@ -119,6 +119,7 @@ final class provider_test extends provider_testcase {
         ) {
             $this->assertContains($table, $tables);
         }
+        $this->assertContains('core_message', $tables);
     }
 
     /**

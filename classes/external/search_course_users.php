@@ -47,6 +47,8 @@ class search_course_users extends external_api {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'cmid' => new external_value(PARAM_INT, 'The confsubmissions course-module id'),
+            // Raw on purpose: validate_parameters() refuses text that PARAM_TEXT would change
+            // (a name typed with "<"), and the query is only a bound LIKE parameter.
             'query' => new external_value(PARAM_RAW, 'Search string matched against enrolled users\' full names'),
         ]);
     }

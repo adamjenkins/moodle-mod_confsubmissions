@@ -324,6 +324,16 @@ function confsubmissions_reset_userdata($data) {
             }
 
             $DB->delete_records_select('confsubmissions_submission', "confsubmissions $insql", $params);
+
+            // The users a restricted submission type was opened to are personal data and
+            // go with the submissions; its groups are configuration and stay (2026-12-05
+            // preflight 7j).
+            $DB->delete_records_select(
+                'confsubmissions_typeaccess',
+                "userid IS NOT NULL AND submissiontypeid IN (
+                    SELECT id FROM {confsubmissions_submissiontype} WHERE confsubmissions $insql)",
+                $params
+            );
         }
 
         $status[] = [

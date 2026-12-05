@@ -112,7 +112,8 @@ class notifier {
     /**
      * Notifies every real (userid-backed) speaker on a submission that it has been
      * made -- a manually-entered co-presenter with no userid is never notified,
-     * since there is no Moodle account to message.
+     * since there is no Moodle account to message, and nor is a speaker who has
+     * blocked the submitter.
      *
      * @param int $submissionid The confsubmissions_submission id
      * @return void
@@ -138,6 +139,14 @@ class notifier {
             }
             $touser = \core_user::get_user((int) $speaker->userid);
             if (!$touser || $touser->deleted) {
+                continue;
+            }
+            // The submitter chose these speakers: one who has blocked the submitter is not
+            // messaged on their behalf (2026-12-05 preflight 7h).
+            if (
+                (int) $touser->id !== (int) $submission->userid
+                && \core_message\api::is_blocked((int) $touser->id, (int) $submission->userid)
+            ) {
                 continue;
             }
 

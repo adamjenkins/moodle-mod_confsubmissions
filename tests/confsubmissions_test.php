@@ -128,6 +128,39 @@ final class confsubmissions_test extends advanced_testcase {
     }
 
     /**
+     * Removing submissions in a course reset also removes the users a restricted
+     * submission type was opened to (personal data), but keeps its groups, which are
+     * configuration (2026-12-05 preflight 7j).
+     */
+    public function test_reset_userdata_removes_type_access_users_but_keeps_groups(): void {
+        $this->resetAfterTest();
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/confsubmissions/lib.php');
+
+        $course = $this->getDataGenerator()->create_course(['summary' => '']);
+        $confsubmissions = $this->getDataGenerator()->create_module('confsubmissions', ['course' => $course->id]);
+        $typeid = \mod_confsubmissions\api::add_submission_type((int) $confsubmissions->id, 'Roundtable', 60);
+        $user = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $group = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
+        \mod_confsubmissions\local\typeaccess::save($typeid, true, 0, true, [$user->id], [$group->id]);
+
+        confsubmissions_reset_userdata((object) [
+            'courseid' => $course->id,
+            'reset_confsubmissions_submissions' => 1,
+            'timeshift' => 0,
+        ]);
+
+        $this->assertFalse($DB->record_exists('confsubmissions_typeaccess', [
+            'submissiontypeid' => $typeid,
+            'userid'           => $user->id,
+        ]));
+        $this->assertTrue($DB->record_exists('confsubmissions_typeaccess', [
+            'submissiontypeid' => $typeid,
+            'groupid'          => $group->id,
+        ]));
+    }
+
+    /**
      * A reset with a timeshift that keeps submissions moves the disabled days and the
      * kept preferred days with the conference dates (2026-10-28 audit F5).
      */

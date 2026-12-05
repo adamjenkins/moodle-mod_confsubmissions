@@ -134,6 +134,84 @@ final class api_test extends advanced_testcase {
     }
 
     /**
+     * Once a decision is recorded (accepted or rejected) the owner can no longer edit
+     * the submission; an editany holder still can (2026-12-05 preflight 7b).
+     */
+    public function test_owner_cannot_edit_a_decided_submission(): void {
+        $this->resetAfterTest();
+        [$submission, $context, $owner, $organiser] = $this->create_submission_with_roles();
+
+        foreach (['accepted', 'rejected'] as $status) {
+            api::set_status((int) $submission->id, $status);
+            $decided = api::get_submission((int) $submission->id);
+            $this->assertFalse(api::can_edit_submission($decided, $context, (int) $owner->id), $status);
+            $this->assertTrue(api::can_edit_submission($decided, $context, (int) $organiser->id), $status);
+        }
+        api::set_status((int) $submission->id, 'submitted');
+        $this->assertTrue(api::can_edit_submission(api::get_submission((int) $submission->id), $context, (int) $owner->id));
+    }
+
+    /**
+     * The view page's actions are refused to the wrong users: only the owner may
+     * withdraw, and not twice; only an editany holder may unwithdraw, and only a
+     * withdrawn submission; only a deleteany holder may delete (2026-12-05 preflight 5a).
+     */
+    public function test_withdraw_unwithdraw_and_delete_are_refused_to_the_wrong_users(): void {
+        $this->resetAfterTest();
+        [$submission, $context, $owner, $organiser, $otherstudent] = $this->create_submission_with_roles();
+
+        $this->assertTrue(api::can_withdraw_submission($submission, $context, (int) $owner->id));
+        $this->assertFalse(api::can_withdraw_submission($submission, $context, (int) $otherstudent->id));
+        $this->assertFalse(api::can_withdraw_submission($submission, $context, (int) $organiser->id));
+        $this->assertFalse(api::can_unwithdraw_submission($submission, $context, (int) $organiser->id));
+
+        api::set_status((int) $submission->id, 'withdrawn');
+        $withdrawn = api::get_submission((int) $submission->id);
+        $this->assertFalse(api::can_withdraw_submission($withdrawn, $context, (int) $owner->id));
+        $this->assertTrue(api::can_unwithdraw_submission($withdrawn, $context, (int) $organiser->id));
+        $this->assertFalse(api::can_unwithdraw_submission($withdrawn, $context, (int) $owner->id));
+
+        // Deleting is for managers only (deleteany), not editing teachers.
+        $manager = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($manager->id, $context->get_course_context()->instanceid, 'manager');
+        $this->assertTrue(api::can_delete_submission($context, (int) $manager->id));
+        $this->assertFalse(api::can_delete_submission($context, (int) $organiser->id));
+        $this->assertFalse(api::can_delete_submission($context, (int) $owner->id));
+    }
+
+    /**
+     * One submitted submission plus its owner, an editing teacher and another student.
+     *
+     * @return array [submission, module context, owner, editing teacher, other student]
+     */
+    private function create_submission_with_roles(): array {
+        global $DB;
+
+        $confsubmissions = $this->create_instance();
+        $cm = get_coursemodule_from_instance('confsubmissions', $confsubmissions->id);
+        $context = \context_module::instance($cm->id);
+
+        $owner = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($owner->id, $confsubmissions->course, 'student');
+        $organiser = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($organiser->id, $confsubmissions->course, 'editingteacher');
+        $otherstudent = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($otherstudent->id, $confsubmissions->course, 'student');
+
+        $submissionid = $DB->insert_record('confsubmissions_submission', (object) [
+            'confsubmissions' => $confsubmissions->id,
+            'userid'          => $owner->id,
+            'title'           => 'Test submission',
+            'abstract'        => 'Abstract text',
+            'status'          => 'submitted',
+            'timecreated'     => time(),
+            'timemodified'    => time(),
+        ]);
+
+        return [api::get_submission($submissionid), $context, $owner, $organiser, $otherstudent];
+    }
+
+    /**
      * By default any authenticated user may submit and see their own submissions, even
      * without a course enrolment, so can_edit_submission() lets such an owner edit; the
      * guest account never holds :submit (core refuses write capabilities to guests).
