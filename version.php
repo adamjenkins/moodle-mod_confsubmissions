@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'mod_confsubmissions';
-$plugin->version   = 2026120501; // The current module version (Date: YYYYMMDDXX).
+$plugin->version   = 2026120600; // The current module version (Date: YYYYMMDDXX).
 $plugin->requires  = 2026042000; // Moodle 5.2.
 $plugin->supported = [502, 503]; // Moodle 5.2 to 5.3.
 $plugin->maturity  = MATURITY_BETA;
-$plugin->release   = '0.1.8';
+$plugin->release   = '0.1.9';

@@ -1,20 +1,16 @@
 # Changes
 
-## v0.1.8
+## v0.1.9
 
-- Once a submission is accepted or rejected, its submitter can no longer edit it; the page says
-  why the Edit button is gone. Organisers who can edit any submission still can.
-- Titles, speaker names and emails, and the names of tracks, fields, submission types and
-  notification subjects longer than 255 characters are refused with a form error instead of a
-  database error.
-- Menu-field options and user names in the submission form's lists are escaped.
-- Restoring a backup cleans names, titles, abstracts and field options, refuses unknown
-  notification types and speaker roles, drops invalid speaker emails, and skips a submission
-  whose user did not come across.
-- A speaker who has blocked the submitter is not sent the "submission made" notification.
-- Course reset with "Delete all submissions" also removes the users a restricted submission
-  type was opened to (its groups stay).
-- The privacy provider declares that notifications go through the messaging system.
-- A Behat test covers what teachers and students see on the activity page.
+- Every table sorts by its data columns with a click on the header, both ways: All submissions (title, primary
+  speaker, track, presentation type, status, date submitted; the track and status filters are kept), My
+  submissions, the two overview tables (the total row stays last), the tracks, submission types and optional
+  fields lists, and the course's list of these activities. Action columns do not sort, and the sort is kept for
+  the session, the way Moodle's own tables keep it.
+- The activity is now called "Conference submissions" (sentence case, as Moodle's own names are), in the
+  plugin and activity names, the help text and the README.
+- Bootstrap 5 class names replace the Bootstrap 4 ones Moodle 5 keeps only in its deprecated compatibility layer.
+- New tests: a sort test per table, a Behat scenario that sorts All submissions by clicking Track, and a test that
+  names reach the tables escaped and that a tampered sort request changes nothing.
 
 See `changelog.md` for the full development history.
