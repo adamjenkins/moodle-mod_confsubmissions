@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.1.8] - 2026-12-05
+
+### Changed
+
+- Once a decision is recorded (accepted or rejected), the submitter can no longer edit the
+  submission: `api::can_edit_submission()` refuses the owner path, edit.php says why, and the
+  "My submissions" table and the submission page show a short line explaining it. Holders of
+  `mod/confsubmissions:editany` still can.
+- The view page's withdraw, unwithdraw and delete rules moved into `api::can_withdraw_submission()`,
+  `api::can_unwithdraw_submission()` and `api::can_delete_submission()`, with tests of the denied
+  cases.
+- The speaker-order module loads its labels with `core/str` instead of receiving translated
+  strings through `js_call_amd()`.
+- The four `PARAM_RAW*` declarations carry a comment giving the reason.
+- Lint: an unused eslint-disable directive removed, the autocomplete transport's callback
+  documented, and a track-pill colour shortened (`#36c`); `amd/build` rebuilt with the 5.2
+  toolchain.
+
+### Fixed
+
+- Server-side 255-character checks for the submission title, manual speaker names and emails,
+  track, field and submission type names, and notification subjects (before: a DML error page).
+- Menu-field option texts and user names in the submission form's select and autocomplete lists
+  are escaped (core prints option text unescaped).
+- Restore cleans track, type and field names, field options, titles, abstracts and notification
+  subjects; makes `enabled`, `restricted` and `required` 0/1; skips notification templates of an
+  unknown type and corrects an unknown body format; limits speaker roles to `primary` and
+  `co-presenter`; drops an invalid speaker email; and skips a submission whose user has no
+  mapping (and its speakers, answers and date preferences) instead of storing user id 0.
+- "Submission made" notifications skip a speaker who has blocked the submitter.
+- Course reset with "Delete all submissions" deletes the user rows of
+  `confsubmissions_typeaccess`; the group rows stay.
+- The privacy provider links the `core_message` subsystem.
+
+### Added
+
+- `tests/behat/view_page.feature`: the teacher sees all submissions and the management links;
+  the student sees their own submissions and not the rest. CI's Behat step had no feature to run.
+
 ## [0.1.7] - 2026-12-05
 
 ### Added
