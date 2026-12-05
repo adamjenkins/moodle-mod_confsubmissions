@@ -32,3 +32,18 @@ Feature: The call for submissions page shows each role what it may do
     And I should see "New submission"
     And I should not see "All submissions"
     And I should not see "Manage tracks"
+
+  Scenario: A teacher sorts all submissions by track with a click on the column header
+    Given the following "mod_confsubmissions > tracks" exist:
+      | activity | name     |
+      | cfp1     | Security |
+      | cfp1     | Agile    |
+    And the following "mod_confsubmissions > submissions" exist:
+      | activity | user     | title      | track    |
+      | cfp1     | student1 | Alpha talk | Security |
+      | cfp1     | student1 | Beta talk  | Agile    |
+    And I am on the "cfp1" "Activity" page logged in as "teacher1"
+    When I click on "Track" "link" in the "mod_confsubmissions_all" "table"
+    Then "Beta talk" "text" should appear before "Alpha talk" "text"
+    And I click on "Track" "link" in the "mod_confsubmissions_all" "table"
+    And "Alpha talk" "text" should appear before "Beta talk" "text"

@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Every table sorts by its data columns with a click on the header, both ways (owner, 2026-12-05): All submissions
+  (title, primary speaker, track, presentation type, status, submitted; the track and status filters are kept), My
+  submissions, the two overview tables (the total row stays last), tracks, submission types, optional fields and the
+  course's activity index. Action columns do not sort. The sort is kept in the session, the core way
+  (`\core_table\flexible_table`, through the new `local\sortable_table` and `local\tables`).
+
+### Added
+
+- Test generators for tracks and submissions (PHPUnit and Behat), a PHPUnit sort test per table
+  (`tests/local/tables_test.php`) and a Behat scenario sorting All submissions by a click on Track.
+
 ## [0.1.8] - 2026-12-05
 
 ### Changed

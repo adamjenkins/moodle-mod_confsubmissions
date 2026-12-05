@@ -139,41 +139,7 @@ $fields = api::get_fields($confsubmissions->id);
 if ($fields) {
     echo $OUTPUT->heading(get_string('fieldlist', 'mod_confsubmissions'), $headinglevel + 1);
 
-    $table = new html_table();
-    $table->head = [
-        get_string('fieldlabel', 'mod_confsubmissions'),
-        get_string('fieldtype', 'mod_confsubmissions'),
-        get_string('fieldrequired', 'mod_confsubmissions'),
-        '',
-    ];
-    $table->attributes['class'] = 'generaltable';
-
-    foreach ($fields as $field) {
-        $editurl = new moodle_url($pageurl, ['edit' => $field->id]);
-        $editlink = $OUTPUT->action_icon(
-            $editurl,
-            new pix_icon('t/edit', get_string('editfield', 'mod_confsubmissions')),
-            null,
-            ['title' => get_string('editfield', 'mod_confsubmissions')]
-        );
-
-        $deleteurl = new moodle_url($pageurl, ['delete' => $field->id, 'sesskey' => sesskey()]);
-        $deletelink = $OUTPUT->action_icon(
-            $deleteurl,
-            new pix_icon('t/delete', get_string('delete')),
-            null,
-            ['title' => get_string('delete')]
-        );
-
-        $table->data[] = [
-            format_string($field->name),
-            get_string('fieldtype_' . $field->type, 'mod_confsubmissions'),
-            $field->required ? get_string('yes') : get_string('no'),
-            $editlink . ' ' . $deletelink,
-        ];
-    }
-
-    echo html_writer::table($table);
+    \mod_confsubmissions\local\tables::fields($pageurl, $fields)->print();
 } else {
     echo $OUTPUT->notification(get_string('nofields', 'mod_confsubmissions'), 'info');
 }

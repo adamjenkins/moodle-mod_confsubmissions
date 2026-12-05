@@ -60,18 +60,13 @@ final class overview_test extends advanced_testcase {
     }
 
     /**
-     * Rows' cell values as plain arrays.
+     * Rows' cell values as plain arrays, in display order.
      *
-     * @param \html_table $table
+     * @param sortable_table $table
      * @return array
      */
-    private function rows(\html_table $table): array {
-        return array_map(
-            static fn($row) => $row instanceof \html_table_row
-                ? array_map(static fn($cell) => $cell instanceof \html_table_cell ? $cell->text : $cell, $row->cells)
-                : $row,
-            $table->data
-        );
+    private function rows(sortable_table $table): array {
+        return array_map(static fn(array $row) => array_values($row['cells']), $table->sorted_rows());
     }
 
     /**
@@ -105,7 +100,9 @@ final class overview_test extends advanced_testcase {
         ], $counts);
         $this->assertSame(5, array_sum(array_map('array_sum', $counts)));
 
-        $table = overview::table($counts, [$a => 'Track A', $b => 'Track B', $empty => 'Track C'], 'Track', 'No track', 'By track');
+        $url = new \moodle_url('/mod/confsubmissions/view.php', ['id' => $instance->cmid]);
+        $names = [$a => 'Track A', $b => 'Track B', $empty => 'Track C'];
+        $table = overview::table($counts, $names, 'Track', 'No track', 'By track', 'bytrack', $url);
         $this->assertEquals([
             ['Track A', 2, 0, 0, 0, 2],
             ['Track B', 0, 1, 0, 0, 1],
@@ -113,6 +110,13 @@ final class overview_test extends advanced_testcase {
             ['No track', 0, 0, 1, 1, 2],
             [get_string('total'), 2, 1, 1, 1, 5],
         ], $this->rows($table));
+
+        // Sorted by total, largest first: the total row stays last; equal totals keep their order.
+        $_GET['tsort_bytrack'] = 'total';
+        $_GET['tdir_bytrack'] = SORT_DESC;
+        $sorted = $this->rows(overview::table($counts, $names, 'Track', 'No track', 'By track', 'bytrack', $url));
+        unset($_GET['tsort_bytrack'], $_GET['tdir_bytrack']);
+        $this->assertSame(['Track A', 'No track', 'Track B', 'Track C', get_string('total')], array_column($sorted, 0));
 
         $bytype = overview::counts((int) $instance->id, 'submissiontypeid');
         $this->assertEquals([$workshop => 2, 0 => 3], array_map('array_sum', $bytype));

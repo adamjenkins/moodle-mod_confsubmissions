@@ -132,55 +132,7 @@ $tracks = api::get_tracks($cm->id);
 if ($tracks) {
     echo $OUTPUT->heading(get_string('tracklist', 'mod_confsubmissions'), $headinglevel + 1);
 
-    $table = new html_table();
-    $table->head = [
-        get_string('trackname', 'mod_confsubmissions'),
-        get_string('trackcolour', 'mod_confsubmissions'),
-        get_string('trackicon', 'mod_confsubmissions'),
-        '',
-    ];
-    $table->attributes['class'] = 'generaltable';
-
-    foreach ($tracks as $track) {
-        $swatch = '';
-        if (\mod_confsubmissions\api::is_valid_colour($track->colour)) {
-            // Re-checked here at the sink (regex ^#[0-9a-fA-F]{6}$) rather than trusting
-            // the stored value: classes/api.php validates on write, but a restored backup
-            // or a sibling plugin's write may not have gone through it (2026-10-28 audit F2).
-            // Only a value that passes is interpolated into the inline style.
-            $swatch = html_writer::tag('span', '', [
-                'class' => 'mod_confsubmissions-track-swatch',
-                'style' => 'display:inline-block;width:1em;height:1em;border-radius:2px;'
-                    . 'vertical-align:middle;background-color:' . $track->colour . ';',
-                'title' => $track->colour,
-            ]);
-        }
-
-        $editurl = new moodle_url($pageurl, ['edit' => $track->id]);
-        $editlink = $OUTPUT->action_icon(
-            $editurl,
-            new pix_icon('t/edit', get_string('edittrack', 'mod_confsubmissions')),
-            null,
-            ['title' => get_string('edittrack', 'mod_confsubmissions')]
-        );
-
-        $deleteurl = new moodle_url($pageurl, ['delete' => $track->id, 'sesskey' => sesskey()]);
-        $deletelink = $OUTPUT->action_icon(
-            $deleteurl,
-            new pix_icon('t/delete', get_string('delete')),
-            null,
-            ['title' => get_string('delete')]
-        );
-
-        $table->data[] = [
-            format_string($track->name),
-            $swatch,
-            confsubmissions_render_track_icon($track->icon ?? null),
-            $editlink . ' ' . $deletelink,
-        ];
-    }
-
-    echo html_writer::table($table);
+    \mod_confsubmissions\local\tables::tracks($pageurl, $tracks)->print();
 } else {
     echo $OUTPUT->notification(get_string('notracks', 'mod_confsubmissions'), 'info');
 }

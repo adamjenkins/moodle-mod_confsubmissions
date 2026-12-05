@@ -57,16 +57,26 @@ class overview {
     /**
      * Builds one count table: a row per group (every configured one, even at zero),
      * a row for submissions with none (or with a since-deleted group) when there are
-     * any, and a total row.
+     * any, and a total row, which stays last however the table is sorted.
      *
      * @param array $counts From counts(): group id => status => count
      * @param array $names Group id => display name (already formatted), in display order
      * @param string $grouplabel The first column's heading
      * @param string $nonelabel The label for submissions with no group
      * @param string $caption The table caption
-     * @return \html_table
+     * @param string $key Short name for the table, unique on the page (its sort parameters)
+     * @param \moodle_url $baseurl The page URL the sort links go to
+     * @return sortable_table
      */
-    public static function table(array $counts, array $names, string $grouplabel, string $nonelabel, string $caption): \html_table {
+    public static function table(
+        array $counts,
+        array $names,
+        string $grouplabel,
+        string $nonelabel,
+        string $caption,
+        string $key,
+        \moodle_url $baseurl
+    ): sortable_table {
         $none = [];
         foreach ($counts as $groupid => $bystatus) {
             if (!isset($names[$groupid])) {
@@ -83,30 +93,37 @@ class overview {
             $rows[] = [$nonelabel, $none];
         }
 
-        $table = new \html_table();
-        $table->caption = $caption;
-        $table->attributes['class'] = 'generaltable table-sm w-auto mod_confsubmissions-overview';
-        $table->head = [$grouplabel];
+        $columns = ['group' => $grouplabel];
         foreach (self::STATUSES as $status) {
-            $table->head[] = get_string('status_' . $status, 'mod_confsubmissions');
+            $columns[$status] = get_string('status_' . $status, 'mod_confsubmissions');
         }
-        $table->head[] = get_string('total');
-        $table->align = array_merge(['left'], array_fill(0, count(self::STATUSES) + 1, 'right'));
+        $columns['total'] = get_string('total');
+        $table = new sortable_table($key, $baseurl, $columns, [], 'generaltable table-sm w-auto mod_confsubmissions-overview');
+        $table->set_caption($caption, null);
+        foreach (array_keys($columns) as $column) {
+            if ($column !== 'group') {
+                $table->column_class($column, 'text-end');
+            }
+        }
 
         $totals = array_fill_keys(self::STATUSES, 0);
         foreach ($rows as [$name, $bystatus]) {
-            $cells = [$name];
+            $cells = ['group' => $name];
             foreach (self::STATUSES as $status) {
                 $n = $bystatus[$status] ?? 0;
                 $totals[$status] += $n;
-                $cells[] = $n;
+                $cells[$status] = $n;
             }
-            $cells[] = array_sum($bystatus);
-            $table->data[] = $cells;
+            $cells['total'] = array_sum($bystatus);
+            // The counts sort as numbers; the name sorts by its text.
+            $table->add_row($cells, array_diff_key($cells, ['group' => true]));
         }
-        $totalrow = new \html_table_row(array_merge([get_string('total')], array_values($totals), [array_sum($totals)]));
-        $totalrow->attributes['class'] = 'fw-bold';
-        $table->data[] = $totalrow;
+        $table->add_row(
+            ['group' => get_string('total')] + $totals + ['total' => array_sum($totals)],
+            [],
+            'fw-bold',
+            true
+        );
         return $table;
     }
 }

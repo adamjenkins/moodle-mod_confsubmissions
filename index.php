@@ -50,32 +50,15 @@ if (!$instances) {
     exit;
 }
 
-$table = new html_table();
-$table->head = [
-    get_string('name'),
-    get_string('timeopen', 'mod_confsubmissions'),
-    get_string('timeclose', 'mod_confsubmissions'),
-];
-$table->attributes['class'] = 'generaltable mod_index';
-
+$visible = [];
 foreach ($instances as $cm) {
     if (!$cm->uservisible) {
         continue;
     }
-
-    $confsubmissions = $DB->get_record('confsubmissions', ['id' => $cm->instance], '*', MUST_EXIST);
-    $link = html_writer::link(
-        new moodle_url('/mod/confsubmissions/view.php', ['id' => $cm->id]),
-        format_string($confsubmissions->name)
-    );
-
-    $table->data[] = [
-        $link,
-        $confsubmissions->timeopen ? userdate($confsubmissions->timeopen) : '-',
-        $confsubmissions->timeclose ? userdate($confsubmissions->timeclose) : '-',
-    ];
+    $record = $DB->get_record('confsubmissions', ['id' => $cm->instance], 'id, name, timeopen, timeclose', MUST_EXIST);
+    $record->cmid = $cm->id;
+    $visible[] = $record;
 }
-
-echo html_writer::table($table);
+\mod_confsubmissions\local\tables::index($PAGE->url, $visible)->print();
 
 echo $OUTPUT->footer();

@@ -33,6 +33,7 @@ require_once($CFG->dirroot . '/mod/confsubmissions/lib.php');
 use mod_confsubmissions\api;
 use mod_confsubmissions\local\intro;
 use mod_confsubmissions\local\overview;
+use mod_confsubmissions\local\tables;
 use mod_confsubmissions\local\typeaccess;
 
 $id = required_param('id', PARAM_INT);
@@ -284,46 +285,8 @@ if ($canviewown) {
     $mine = api::get_submissions_for_instance($confsubmissions->id, ['userid' => $USER->id]);
 
     if ($mine) {
-        $table = new html_table();
-        $table->head = [
-            get_string('title', 'mod_confsubmissions'),
-            get_string('track', 'mod_confsubmissions'),
-            get_string('status', 'mod_confsubmissions'),
-            get_string('lastmodified', 'mod_confsubmissions'),
-            html_writer::span(get_string('actions'), 'sr-only'),
-        ];
-        $table->attributes['class'] = 'generaltable';
-
-        $anydecided = false;
-        foreach ($mine as $submission) {
-            // A decided submission can no longer be edited by its owner (api::can_edit_submission()).
-            $editable = $callisopen && api::can_edit_submission($submission, $context);
-            $anydecided = $anydecided || api::is_decided($submission);
-            $viewurl = new moodle_url('/mod/confsubmissions/submission.php', [
-                'id' => $cm->id,
-                'submissionid' => $submission->id,
-            ]);
-            $actionurl = $editable
-                ? new moodle_url('/mod/confsubmissions/edit.php', ['id' => $cm->id, 'submissionid' => $submission->id])
-                : $viewurl;
-            $actionlabel = $editable ? get_string('edit') : get_string('view');
-
-            $actions = [html_writer::link($actionurl, $actionlabel)];
-            if (api::can_withdraw_submission($submission, $context)) {
-                $withdrawurl = new moodle_url($pageurl, ['withdraw' => $submission->id, 'sesskey' => sesskey()]);
-                $actions[] = html_writer::link($withdrawurl, get_string('withdraw', 'mod_confsubmissions'));
-            }
-
-            $table->data[] = [
-                html_writer::link($viewurl, format_string($submission->title)),
-                $submission->trackid ? ($tracknames[$submission->trackid] ?? '-') : get_string('notrack', 'mod_confsubmissions'),
-                get_string('status_' . $submission->status, 'mod_confsubmissions'),
-                userdate($submission->timemodified),
-                implode(' | ', $actions),
-            ];
-        }
-
-        echo html_writer::table($table);
+        tables::my_submissions($pageurl, $cm, $context, $mine, $tracknames, $callisopen)->print();
+        $anydecided = (bool) array_filter($mine, [api::class, 'is_decided']);
         if ($anydecided) {
             echo html_writer::tag('p', get_string('decidedlocked', 'mod_confsubmissions'), ['class' => 'text-muted']);
         }
@@ -347,23 +310,27 @@ if ($canviewall) {
     echo html_writer::tag('p', get_string('overviewtotal', 'mod_confsubmissions', $grandtotal), ['class' => 'fw-bold']);
     if ($grandtotal > 0) {
         if ($tracknames || count($trackcounts) > 1 || !isset($trackcounts[0])) {
-            echo html_writer::table(overview::table(
+            overview::table(
                 $trackcounts,
                 $tracknames,
                 get_string('track', 'mod_confsubmissions'),
                 get_string('notrack', 'mod_confsubmissions'),
-                get_string('overviewbytrack', 'mod_confsubmissions')
-            ));
+                get_string('overviewbytrack', 'mod_confsubmissions'),
+                'bytrack',
+                $pageurl
+            )->print();
         }
         $typecounts = overview::counts((int) $confsubmissions->id, 'submissiontypeid');
         if ($typenames || count($typecounts) > 1 || !isset($typecounts[0])) {
-            echo html_writer::table(overview::table(
+            overview::table(
                 $typecounts,
                 $typenames,
                 get_string('submissiontype', 'mod_confsubmissions'),
                 get_string('notype', 'mod_confsubmissions'),
-                get_string('overviewbytype', 'mod_confsubmissions')
-            ));
+                get_string('overviewbytype', 'mod_confsubmissions'),
+                'bytype',
+                $pageurl
+            )->print();
         }
     }
     echo html_writer::end_div();
@@ -405,103 +372,9 @@ if ($canviewall) {
     $all = api::get_submissions_for_instance($confsubmissions->id, $filters);
 
     if ($all) {
-        $table = new html_table();
-        $table->head = [
-            get_string('title', 'mod_confsubmissions'),
-            get_string('primaryspeaker', 'mod_confsubmissions'),
-            get_string('track', 'mod_confsubmissions'),
-            get_string('status', 'mod_confsubmissions'),
-            get_string('submitted', 'mod_confsubmissions'),
-        ];
-        // The presentation type column, after Track, unless the call has no types and no
-        // listed submission carries one.
-        $showtype = $typenames || array_filter(array_column($all, 'submissiontypeid'));
-        if ($showtype) {
-            array_splice($table->head, 3, 0, [get_string('submissiontype', 'mod_confsubmissions')]);
-        }
-        if ($caneditany) {
-            $table->head[] = html_writer::span(get_string('actions'), 'sr-only');
-        }
-        if ($candeleteany) {
-            $table->head[] = html_writer::span(get_string('actions'), 'sr-only');
-        }
-        $table->attributes['class'] = 'generaltable';
-
-        // Primary speakers and their user records are fetched in two bulk queries
-        // rather than two queries per row -- this listing has no pagination, so a
-        // large conference would otherwise pay ~2N queries per page view.
-        [$insql, $inparams] = $DB->get_in_or_equal(array_keys($all));
-        $primaries = [];
-        foreach (
-            $DB->get_records_select(
-                'confsubmissions_speaker',
-                "role = 'primary' AND submissionid $insql",
-                $inparams
-            ) as $speaker
-        ) {
-            $primaries[(int) $speaker->submissionid] = $speaker;
-        }
-        $primaryuserids = array_filter(array_map(
-            static fn($speaker) => (int) $speaker->userid,
-            $primaries
-        ));
-        $namefields = implode(', ', array_merge(['id'], \core_user\fields::for_name()->get_required_fields()));
-        $primaryusers = $primaryuserids
-            ? $DB->get_records_list('user', 'id', $primaryuserids, '', $namefields)
-            : [];
-
-        foreach ($all as $submission) {
-            $primary = $primaries[(int) $submission->id] ?? null;
-            $primaryname = '-';
-            if ($primary) {
-                if (!empty($primary->userid)) {
-                    $primaryuser = $primaryusers[(int) $primary->userid] ?? null;
-                    $primaryname = $primaryuser ? s(fullname($primaryuser)) : '-';
-                } else if (!empty($primary->name)) {
-                    $primaryname = format_string($primary->name);
-                }
-            }
-
-            $viewurl = new moodle_url('/mod/confsubmissions/submission.php', [
-                'id' => $cm->id,
-                'submissionid' => $submission->id,
-            ]);
-
-            $row = [
-                html_writer::link($viewurl, format_string($submission->title)),
-                $primaryname,
-                $submission->trackid ? ($tracknames[$submission->trackid] ?? '-') : get_string('notrack', 'mod_confsubmissions'),
-                get_string('status_' . $submission->status, 'mod_confsubmissions'),
-                userdate($submission->timecreated),
-            ];
-            if ($showtype) {
-                array_splice($row, 3, 0, [
-                    $submission->submissiontypeid
-                        ? ($typenames[$submission->submissiontypeid] ?? get_string('notype', 'mod_confsubmissions'))
-                        : get_string('notype', 'mod_confsubmissions'),
-                ]);
-            }
-            if ($caneditany) {
-                $editurl = new moodle_url('/mod/confsubmissions/edit.php', [
-                    'id'           => $cm->id,
-                    'submissionid' => $submission->id,
-                ]);
-                $editanyactions = [html_writer::link($editurl, get_string('edit'))];
-                if ($submission->status === 'withdrawn') {
-                    $unwithdrawurl = new moodle_url($pageurl, ['unwithdraw' => $submission->id, 'sesskey' => sesskey()]);
-                    $editanyactions[] = html_writer::link($unwithdrawurl, get_string('unwithdraw', 'mod_confsubmissions'));
-                }
-                $row[] = implode(' | ', $editanyactions);
-            }
-            if ($candeleteany) {
-                $deleteurl = new moodle_url($pageurl, ['delete' => $submission->id, 'sesskey' => sesskey()]);
-                $row[] = html_writer::link($deleteurl, get_string('delete'));
-            }
-
-            $table->data[] = $row;
-        }
-
-        echo html_writer::table($table);
+        // The sort links keep the filters.
+        $allurl = new moodle_url($pageurl, array_filter(['trackid' => $filtertrack, 'status' => $filterstatus]));
+        tables::all_submissions($allurl, $cm, $all, $tracknames, $typenames, $caneditany, $candeleteany)->print();
     } else {
         echo $OUTPUT->notification(get_string('nosubmissionsfound', 'mod_confsubmissions'), 'info');
     }

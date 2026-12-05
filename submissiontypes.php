@@ -197,72 +197,7 @@ $submissiontypes = api::get_submission_types($cm->id);
 if ($submissiontypes) {
     echo $OUTPUT->heading(get_string('submissiontypelist', 'mod_confsubmissions'), $headinglevel + 1);
 
-    $table = new html_table();
-    $table->head = [
-        get_string('submissiontypename', 'mod_confsubmissions'),
-        get_string('submissiontypeduration', 'mod_confsubmissions'),
-        get_string('minspeakers', 'mod_confsubmissions'),
-        get_string('opento', 'mod_confsubmissions'),
-        html_writer::span(get_string('actions'), 'sr-only'),
-    ];
-    $table->attributes['class'] = 'generaltable';
-
-    $groupnames = array_map(
-        static fn(\stdClass $group): string => format_string($group->name),
-        groups_get_all_groups($course->id)
-    );
-
-    foreach ($submissiontypes as $submissiontype) {
-        $opento = get_string('opentoeveryone', 'mod_confsubmissions');
-        if ($submissiontype->restricted) {
-            $access = typeaccess::get((int) $submissiontype->id);
-            $names = array_values(array_intersect_key($groupnames, array_flip($access['groups'])));
-            foreach ($access['users'] as $accessuserid) {
-                $accessuser = \core_user::get_user($accessuserid);
-                if ($accessuser && !$accessuser->deleted) {
-                    $names[] = s(fullname($accessuser));
-                }
-            }
-            $opento = $names ? implode(', ', $names) : get_string('opentonobody', 'mod_confsubmissions');
-        }
-
-        $togglelabel = get_string($submissiontype->enabled ? 'disable' : 'enable');
-        $togglelink = $OUTPUT->action_icon(
-            new moodle_url($pageurl, ['toggle' => $submissiontype->id, 'sesskey' => sesskey()]),
-            new pix_icon($submissiontype->enabled ? 't/hide' : 't/show', $togglelabel),
-            null,
-            ['title' => $togglelabel]
-        );
-
-        $editurl = new moodle_url($pageurl, ['edit' => $submissiontype->id]);
-        $editlink = $OUTPUT->action_icon(
-            $editurl,
-            new pix_icon('t/edit', get_string('editsubmissiontype', 'mod_confsubmissions')),
-            null,
-            ['title' => get_string('editsubmissiontype', 'mod_confsubmissions')]
-        );
-
-        $deleteurl = new moodle_url($pageurl, ['delete' => $submissiontype->id, 'sesskey' => sesskey()]);
-        $deletelink = $OUTPUT->action_icon(
-            $deleteurl,
-            new pix_icon('t/delete', get_string('delete')),
-            null,
-            ['title' => get_string('delete')]
-        );
-
-        $row = new html_table_row([
-            format_string($submissiontype->name)
-                . ($submissiontype->enabled ? '' : ' (' . get_string('submissiontypeoff', 'mod_confsubmissions') . ')'),
-            get_string('numminutes', 'moodle', (int) $submissiontype->durationminutes),
-            $submissiontype->minspeakers ?: '-',
-            $opento,
-            $togglelink . ' ' . $editlink . ' ' . $deletelink,
-        ]);
-        $row->attributes['class'] = $submissiontype->enabled ? '' : 'dimmed_text';
-        $table->data[] = $row;
-    }
-
-    echo html_writer::table($table);
+    \mod_confsubmissions\local\tables::submission_types($pageurl, (int) $course->id, $submissiontypes)->print();
 } else {
     echo $OUTPUT->notification(get_string('nosubmissiontypes', 'mod_confsubmissions'), 'info');
 }

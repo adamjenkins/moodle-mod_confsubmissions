@@ -25,9 +25,58 @@
 /**
  * Test data generator for mod_confsubmissions.
  *
- * No custom behaviour is needed yet; this simply enables
- * $this->getDataGenerator()->create_module('confsubmissions', ...) in tests,
- * which delegates to confsubmissions_add_instance() via the parent class.
+ * create_module('confsubmissions', ...) delegates to confsubmissions_add_instance() via the
+ * parent class; tracks and submissions are created here (also for Behat, through
+ * behat_mod_confsubmissions_generator).
  */
 class mod_confsubmissions_generator extends testing_module_generator {
+    /**
+     * Creates a track.
+     *
+     * @param array $record confsubmissionsid and name; colour and icon optional
+     * @return int The track id
+     */
+    public function create_track(array $record): int {
+        return \mod_confsubmissions\api::add_track(
+            (int) $record['confsubmissionsid'],
+            (string) $record['name'],
+            $record['colour'] ?? null,
+            $record['icon'] ?? null
+        );
+    }
+
+    /**
+     * Creates a submission, with its owner as primary speaker.
+     *
+     * @param array $record confsubmissionsid, userid and title; abstract, status, timecreated
+     *     and track (a track name in the same activity) optional
+     * @return int The submission id
+     */
+    public function create_submission(array $record): int {
+        global $DB;
+
+        $instanceid = (int) $record['confsubmissionsid'];
+        $trackid = null;
+        if (!empty($record['track'])) {
+            $trackid = (int) $DB->get_field(
+                'confsubmissions_track',
+                'id',
+                ['confsubmissions' => $instanceid, 'name' => $record['track']],
+                MUST_EXIST
+            );
+        }
+        $time = (int) ($record['timecreated'] ?? time());
+        $id = (int) $DB->insert_record('confsubmissions_submission', (object) [
+            'confsubmissions' => $instanceid,
+            'userid'          => (int) $record['userid'],
+            'title'           => (string) $record['title'],
+            'abstract'        => (string) ($record['abstract'] ?? ''),
+            'trackid'         => $trackid,
+            'status'          => $record['status'] ?? 'submitted',
+            'timecreated'     => $time,
+            'timemodified'    => $time,
+        ]);
+        \mod_confsubmissions\api::sync_speakers($id, [['userid' => (int) $record['userid']]]);
+        return $id;
+    }
 }
