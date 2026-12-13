@@ -264,4 +264,124 @@ final class notifier_test extends advanced_testcase {
         $template = notifier::get_template((int) $confsubmissions->id, 'created');
         $this->assertSame('Custom subject [[submissiontitle]]', $template['subject']);
     }
+
+    /**
+     * Builds an activity with notifications on, an organiser, and one submission by a speaker.
+     *
+     * @param string $title The submission title
+     * @return array [instance, speaker, submissionid]
+     */
+    private function html_fixture(string $title): array {
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course(['summary' => '']);
+        $instance = $this->getDataGenerator()->create_module('confsubmissions', ['course' => $course->id]);
+        $DB->set_field('confsubmissions', 'notificationsenabled', 1, ['id' => $instance->id]);
+        $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $speaker = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $submissionid = $this->getDataGenerator()->get_plugin_generator('mod_confsubmissions')->create_submission([
+            'confsubmissionsid' => $instance->id,
+            'userid' => $speaker->id,
+            'title' => $title,
+        ]);
+        return [$instance, $speaker, $submissionid];
+    }
+
+    /**
+     * Stores a body template for the activity.
+     *
+     * @param int $instanceid The activity
+     * @param string $notiftype created or withdrawn
+     * @param string $subject The subject
+     * @param string $body The body
+     * @param string|int $format The body format, as the editor stores it
+     */
+    private function store_template(int $instanceid, string $notiftype, string $subject, string $body, $format): void {
+        global $DB;
+        $DB->insert_record('confsubmissions_notiftemplate', (object) [
+            'confsubmissions' => $instanceid,
+            'notiftype' => $notiftype,
+            'subject' => $subject,
+            'body' => $body,
+            'bodyformat' => $format,
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+    }
+
+    /**
+     * An HTML template reaches the email as HTML: real <p> and <div> tags, not escaped ones
+     * (owner, 2026-12-13: "I saw p tags and div tags"). A placeholder value is escaped
+     * exactly once in the HTML body and appears unescaped in the subject.
+     */
+    public function test_html_template_body_is_sent_as_html(): void {
+        $this->resetAfterTest();
+        $title = "D'Arcy & <b>";
+        [$instance, , $submissionid] = $this->html_fixture($title);
+        $this->store_template(
+            (int) $instance->id,
+            'created',
+            'Received: [[submissiontitle]]',
+            '<p>Hello [[fullname]]</p><div>[[submissiontitle]]</div>',
+            FORMAT_HTML
+        );
+        $raw = format_string($title, true, ['escape' => false]);
+
+        $sink = $this->redirectMessages();
+        notifier::notify_submission_created($submissionid);
+        $messages = $sink->get_messages_by_component_and_type('mod_confsubmissions', 'submissioncreated');
+        $sink->close();
+
+        $this->assertCount(1, $messages);
+        $html = reset($messages)->fullmessagehtml;
+        $this->assertStringNotContainsString('&lt;p&gt;', $html);
+        $this->assertStringContainsString('<p>Hello ', $html);
+        $this->assertStringContainsString('<div>' . s($raw) . '</div>', $html);
+        $this->assertStringNotContainsString(s(s($raw)), $html);
+        $this->assertSame('Received: ' . $raw, reset($messages)->subject);
+    }
+
+    /**
+     * The built-in default templates (HTML) are sent as HTML too, on both notifications.
+     */
+    public function test_default_templates_are_sent_as_html(): void {
+        $this->resetAfterTest();
+        [, , $submissionid] = $this->html_fixture('Plain title');
+
+        $sink = $this->redirectMessages();
+        notifier::notify_submission_created($submissionid);
+        api::set_status($submissionid, 'withdrawn');
+        $messages = $sink->get_messages();
+        $sink->close();
+
+        $types = [];
+        foreach ($messages as $message) {
+            if ($message->component !== 'mod_confsubmissions') {
+                continue;
+            }
+            $types[] = $message->eventtype;
+            $this->assertStringContainsString('<p>', $message->fullmessagehtml, $message->eventtype);
+            $this->assertStringNotContainsString('&lt;p&gt;', $message->fullmessagehtml, $message->eventtype);
+        }
+        $this->assertContains('submissioncreated', $types);
+        $this->assertContains('submissionwithdrawn', $types);
+    }
+
+    /**
+     * A plain-text template is still escaped, with its line breaks kept.
+     */
+    public function test_plain_template_body_is_escaped(): void {
+        $this->resetAfterTest();
+        [$instance, , $submissionid] = $this->html_fixture('Plain title');
+        $this->store_template((int) $instance->id, 'created', 'Subject', "<p>literal</p>\nnext line", FORMAT_PLAIN);
+
+        $sink = $this->redirectMessages();
+        notifier::notify_submission_created($submissionid);
+        $messages = $sink->get_messages_by_component_and_type('mod_confsubmissions', 'submissioncreated');
+        $sink->close();
+
+        $html = reset($messages)->fullmessagehtml;
+        $this->assertStringContainsString('&lt;p&gt;literal&lt;/p&gt;', $html);
+        $this->assertStringContainsString('<br />', $html);
+    }
 }

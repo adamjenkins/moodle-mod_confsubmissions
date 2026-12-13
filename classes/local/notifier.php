@@ -93,6 +93,19 @@ class notifier {
     }
 
     /**
+     * Whether a stored body format is HTML. FORMAT_HTML is the string '1'
+     * (lib/weblib.php) while the database and get_template() give an int, so a
+     * strict comparison with the constant is always false: it escaped every HTML
+     * template and the email showed literal <p> and <div> tags (owner, 2026-12-13).
+     *
+     * @param int|string $format The body format
+     * @return bool
+     */
+    public static function is_html($format): bool {
+        return (int) $format === (int) FORMAT_HTML;
+    }
+
+    /**
      * Substitutes every `[[name]]` placeholder in $text with its value in $context,
      * or '' if $context has no entry for that name -- same "drop what's not
      * recognised" convention as mod_confcheckin\local\placeholder::render().
@@ -160,7 +173,7 @@ class notifier {
                 'submissiontitle' => format_string($submission->title, true, ['escape' => false]),
                 'coursename'      => format_string($course->fullname, true, ['escape' => false]),
             ];
-            $bodycontext = $template['bodyformat'] === FORMAT_HTML ? array_map('s', $rawcontext) : $rawcontext;
+            $bodycontext = self::is_html($template['bodyformat']) ? array_map('s', $rawcontext) : $rawcontext;
 
             self::send(
                 $touser,
@@ -204,7 +217,7 @@ class notifier {
             'submitterfullname' => $submitter ? format_string(fullname($submitter), true, ['escape' => false]) : '',
             'coursename'        => format_string($course->fullname, true, ['escape' => false]),
         ];
-        $bodycontext = $template['bodyformat'] === FORMAT_HTML ? array_map('s', $rawcontext) : $rawcontext;
+        $bodycontext = self::is_html($template['bodyformat']) ? array_map('s', $rawcontext) : $rawcontext;
 
         // Recipients are resolved by capability, not by the 'editingteacher' role
         // shortname: a site that renamed or removed that role would previously hit
@@ -267,7 +280,7 @@ class notifier {
         int $bodyformat,
         int $courseid
     ): void {
-        $bodyhtml = $bodyformat === FORMAT_HTML ? $body : nl2br(s($body));
+        $bodyhtml = self::is_html($bodyformat) ? $body : nl2br(s($body));
 
         $message = new \core\message\message();
         $message->component = 'mod_confsubmissions';
