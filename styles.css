@@ -84,6 +84,11 @@
     margin: 0.75rem 0;
 }
 
+/* The viewer's close date above and below the description on the course page (confsubmissions_cm_info_view). */
+.mod_confsubmissions-coursepage-closedate {
+    margin: 0.5rem 0;
+}
+
 /* Activity description folded to its first lines (amd/src/intro_collapse.js). */
 .mod_confsubmissions-intro-folded {
     overflow: hidden;

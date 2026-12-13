@@ -258,6 +258,40 @@ function confsubmissions_get_coursemodule_info($coursemodule) {
 }
 
 /**
+ * Shows the viewer's own close date above and below the description on the course page.
+ *
+ * The description itself stays in the cached content (get_coursemodule_info); only the
+ * date lines are added here, per user, because a user or group override can change them.
+ * Nothing is added when the description is not shown or there is no close date.
+ *
+ * @param cm_info $cm The course module, for the user the course modinfo was built for
+ */
+function confsubmissions_cm_info_view(cm_info $cm): void {
+    if (!$cm->showdescription) {
+        return;
+    }
+    $userid = (int) $cm->get_modinfo()->get_user_id();
+    $timeclose = \mod_confsubmissions\local\overrides::effective_dates((object) [
+        'id' => (int) $cm->instance,
+        'course' => (int) $cm->course,
+        'timeopen' => (int) ($cm->customdata['timeopen'] ?? 0),
+        'timeclose' => (int) ($cm->customdata['timeclose'] ?? 0),
+    ], $userid)['timeclose'];
+    if (!$timeclose) {
+        return;
+    }
+
+    $label = get_string($timeclose > time() ? 'activitydate:closes' : 'activitydate:closed', 'core_course');
+    $line = html_writer::div(
+        html_writer::tag('strong', $label) . ' ' . userdate($timeclose, get_string('strftimedaydatetime', 'langconfig')),
+        'mod_confsubmissions-coursepage-closedate'
+    );
+    $content = (string) $cm->content;
+    // With an empty description the date is shown once rather than twice in a row.
+    $cm->set_content($content === '' ? $line : $line . $content . $line);
+}
+
+/**
  * Deletes an instance of the confsubmissions activity and all associated data.
  *
  * @param int $id The instance id

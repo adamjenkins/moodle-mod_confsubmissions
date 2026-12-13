@@ -15,7 +15,7 @@ Part of the [Conference Tools](https://github.com/adamjenkins/moodle-conference-
 
 Add a **Conference submissions** activity to open a call for abstracts. Presenters submit a title, abstract and speakers; organisers configure what is collected and how it is categorised.
 
-- **Open & close dates** — shown on the course page and in the activity header, as the quiz does; the activity page also shows the close date in large type above and below the description.
+- **Open & close dates** — shown on the course page and in the activity header, as the quiz does; the activity page also shows the close date in large type above and below the description. When "Display description on course page" is on, the course page also shows each viewer's own close date (with their overrides) above and below the description.
 - **User and group overrides** — as in the quiz, a teacher can give one user or one group their own opening and closing dates (More > Overrides). A user override wins over group overrides; a user in several groups gets the earliest opening and the latest closing of those groups. Each user sees and is held to their own dates, and the overrides appear in the calendar.
 - **Title & abstract limits** — a word limit for half-width text (English, romaji) and a full-width (Zenkaku) character limit for Japanese, each counting only its own script, enforced live as you type and again server-side.
 - **Speakers** — the primary speaker defaults to the submitter; co-presenters are added by picking an enrolled user or typing a name/email, and reordered by drag.
