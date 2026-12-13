@@ -1,5 +1,41 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- User and group overrides of the call's opening and closing dates, as in the quiz (owner, 2026-12-13). The
+  activity's **Overrides** page (secondary navigation) lists **User overrides** and **Group overrides**, with
+  **Add user override** and **Add group override**; each override can be edited, duplicated or deleted. A user
+  override wins over group overrides; a user in several groups with overrides gets the earliest opening and the
+  latest closing date of those groups, and a closing date of 0 (none) wins. Each user sees and is held to their own
+  dates (activity header, course page dates, the view page, new submissions and edits). New table
+  `confsubmissions_override`; new capability `mod/confsubmissions:manageoverrides` (*Manage user and group overrides
+  of the call's dates*, editing teacher and manager); six events (user/group override created, updated, deleted).
+  Overrides are backed up and restored as the quiz does (user overrides only with user data, group overrides only
+  with groups), cleared by the course reset option *Delete all user and group overrides*, and covered by the privacy
+  provider (user overrides).
+- Calendar events for the opening and closing dates, with one event per user override and per group override
+  (`{$a} opens` / `{$a} closes`).
+- Upgrade step 2026121301 runs `confsubmissions_refresh_events()`, so activities made before this version get their
+  calendar events.
+- When "Display description on course page" is on, the course page shows each viewer's own close date (with their
+  overrides) above and below the description, with the activity header's *Closes:* / *Closed:* wording
+  (`confsubmissions_cm_info_view()`). Nothing is added when the description is hidden or there is no close date; a
+  blank description gets the date once (owner, 2026-12-13).
+
+### Fixed
+
+- Notification emails whose template body is HTML were sent with their tags escaped, so readers saw `<p>` and
+  `<div>` as text (owner, 2026-12-13). HTML bodies are now sent as HTML, with the placeholder values escaped once;
+  Moodle auto-format and Markdown bodies are rendered through `format_text()`; plain-text bodies stay escaped with
+  their line breaks kept.
+- Abstracts and long-text answers on the submission page were shown as one block with line breaks, not as
+  paragraphs, so the accessibility tools' paragraph line-width limit had no effect (owner, 2026-12-13). A blank line
+  now starts a new `<p>` (`local\text::paragraphs()`); the text is still escaped exactly once.
+- The override backup test loaded the plugin's backup steps before Moodle's backup step classes, so a run of the
+  whole test suite (as CI runs it) stopped with "Class backup_activity_structure_step not found" before any test ran.
+
 ## [0.1.9] - 2026-12-06
 
 ### Changed
