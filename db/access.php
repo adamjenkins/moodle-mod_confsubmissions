@@ -128,4 +128,15 @@ $capabilities = [
             'manager'        => CAP_ALLOW,
         ],
     ],
+
+    // User and group overrides of the opening and closing dates (owner, 2026-12-13), as
+    // mod/quiz:manageoverrides.
+    'mod/confsubmissions:manageoverrides' => [
+        'captype'      => 'write',
+        'contextlevel' => CONTEXT_MODULE,
+        'archetypes'   => [
+            'editingteacher' => CAP_ALLOW,
+            'manager'        => CAP_ALLOW,
+        ],
+    ],
 ];

@@ -35,6 +35,7 @@ use mod_confsubmissions\form\submission_form;
 use mod_confsubmissions\local\intro;
 use mod_confsubmissions\local\limits;
 use mod_confsubmissions\local\notifier;
+use mod_confsubmissions\local\overrides;
 use mod_confsubmissions\local\typeaccess;
 
 $id = required_param('id', PARAM_INT);
@@ -74,8 +75,9 @@ if ($submissionid) {
     require_capability('mod/confsubmissions:submit', $context);
 }
 
-$callisopen = ($confsubmissions->timeopen == 0 || time() >= $confsubmissions->timeopen)
-    && ($confsubmissions->timeclose == 0 || time() < $confsubmissions->timeclose);
+// Open on THIS user's dates (their user or group override, if any). An owner editing a
+// co-presented submission is held to their own dates, not a co-presenter's.
+$callisopen = overrides::is_open($confsubmissions, (int) $USER->id);
 
 $returnurl = optional_param('returnurl', '', PARAM_LOCALURL);
 

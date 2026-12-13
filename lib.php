@@ -156,7 +156,12 @@ function confsubmissions_add_instance(stdClass $data, ?mod_confsubmissions_mod_f
         $data->introformat = FORMAT_HTML;
     }
 
-    return $DB->insert_record('confsubmissions', $data);
+    $data->id = $DB->insert_record('confsubmissions', $data);
+
+    // Calendar events for the opening and closing dates.
+    \mod_confsubmissions\local\overrides::update_calendar($data, (int) ($data->coursemodule ?? 0) ?: null);
+
+    return $data->id;
 }
 
 /**
@@ -172,7 +177,42 @@ function confsubmissions_update_instance(stdClass $data, ?mod_confsubmissions_mo
     $data->timemodified = time();
     $data->id = $data->instance;
 
-    return $DB->update_record('confsubmissions', $data);
+    $DB->update_record('confsubmissions', $data);
+
+    // The activity's dates (and with them every override's calendar events) may have changed.
+    \mod_confsubmissions\local\overrides::update_calendar(
+        $DB->get_record('confsubmissions', ['id' => $data->id], '*', MUST_EXIST),
+        (int) ($data->coursemodule ?? 0) ?: null
+    );
+
+    return true;
+}
+
+/**
+ * Rebuilds the calendar events of one activity, of every activity in a course, or of every
+ * activity on the site: core calls it after a restore and when events need refreshing.
+ *
+ * @param int $courseid The course, or 0 for all
+ * @param stdClass|null $instance One confsubmissions record
+ * @param stdClass|int|null $cm Its course module (unused: the instance is enough)
+ * @return bool
+ */
+function confsubmissions_refresh_events($courseid = 0, $instance = null, $cm = null) {
+    global $DB;
+
+    if ($instance !== null) {
+        if (!is_object($instance)) {
+            $instance = $DB->get_record('confsubmissions', ['id' => $instance], '*', MUST_EXIST);
+        }
+        \mod_confsubmissions\local\overrides::update_calendar($instance);
+        return true;
+    }
+
+    $conditions = $courseid ? ['course' => $courseid] : [];
+    foreach ($DB->get_records('confsubmissions', $conditions) as $record) {
+        \mod_confsubmissions\local\overrides::update_calendar($record);
+    }
+    return true;
 }
 
 /**
@@ -250,6 +290,8 @@ function confsubmissions_delete_instance($id) {
     );
     $DB->delete_records('confsubmissions_submissiontype', ['confsubmissions' => $id]);
     $DB->delete_records('confsubmissions_notiftemplate', ['confsubmissions' => $id]);
+    $DB->delete_records(\mod_confsubmissions\local\overrides::TABLE, ['confsubmissions' => $id]);
+    $DB->delete_records('event', ['modulename' => 'confsubmissions', 'instance' => $id]);
 
     $DB->delete_records('confsubmissions', ['id' => $id]);
 
@@ -265,6 +307,7 @@ function confsubmissions_delete_instance($id) {
 function confsubmissions_reset_course_form_definition(&$mform) {
     $mform->addElement('header', 'confsubmissionsheader', get_string('modulenameplural', 'confsubmissions'));
     $mform->addElement('advcheckbox', 'reset_confsubmissions_submissions', get_string('removesubmissions', 'confsubmissions'));
+    $mform->addElement('advcheckbox', 'reset_confsubmissions_overrides', get_string('removealloverrides', 'confsubmissions'));
 }
 
 /**
@@ -274,7 +317,7 @@ function confsubmissions_reset_course_form_definition(&$mform) {
  * @return array
  */
 function confsubmissions_reset_course_form_defaults($course) {
-    return ['reset_confsubmissions_submissions' => 1];
+    return ['reset_confsubmissions_submissions' => 1, 'reset_confsubmissions_overrides' => 1];
 }
 
 /**
@@ -343,7 +386,33 @@ function confsubmissions_reset_userdata($data) {
         ];
     }
 
+    // User and group overrides of the dates, as quiz's reset_quiz_user_overrides and
+    // reset_quiz_group_overrides together.
+    if (!empty($data->reset_confsubmissions_overrides)) {
+        \mod_confsubmissions\local\overrides::delete_where(
+            'confsubmissions IN (SELECT id FROM {confsubmissions} WHERE course = :courseid)',
+            ['courseid' => $data->courseid]
+        );
+        $status[] = [
+            'component' => $componentstr,
+            'item' => get_string('removealloverrides', 'confsubmissions'),
+            'error' => false,
+        ];
+    }
+
     if (!empty($data->timeshift)) {
+        // Overrides move with the activity's dates (quiz_reset_userdata() does the same);
+        // null (not overridden) and 0 (no restriction) stay as they are.
+        foreach (['timeopen', 'timeclose'] as $field) {
+            $DB->execute(
+                "UPDATE {confsubmissions_override}
+                    SET $field = $field + :shift
+                  WHERE $field IS NOT NULL AND $field <> 0
+                        AND confsubmissions IN (SELECT id FROM {confsubmissions} WHERE course = :courseid)",
+                ['shift' => $data->timeshift, 'courseid' => $data->courseid]
+            );
+        }
+
         // Any changes to the list of dates that needs to be rolled should be the same
         // during course restore and course reset (see MDL-9367, and
         // restore_confsubmissions_activity_structure_step::process_confsubmissions()'s
@@ -390,6 +459,8 @@ function confsubmissions_reset_userdata($data) {
             'item' => get_string('date'),
             'error' => false,
         ];
+
+        confsubmissions_refresh_events($data->courseid);
     }
 
     return $status;
@@ -419,4 +490,26 @@ function confsubmissions_extend_navigation(navigation_node $navigation, stdClass
             'confsubmissionstracks'
         );
     }
+}
+
+/**
+ * Adds the "Overrides" page to the activity's settings (the secondary navigation's "More"
+ * menu), for users who manage overrides, as quiz_extend_settings_navigation() does.
+ *
+ * @param settings_navigation $settingsnav The settings navigation
+ * @param navigation_node $node The activity's node
+ */
+function confsubmissions_extend_settings_navigation(settings_navigation $settingsnav, navigation_node $node) {
+    $cm = $settingsnav->get_page()->cm;
+    if (!$cm || !has_capability('mod/confsubmissions:manageoverrides', $settingsnav->get_page()->context)) {
+        return;
+    }
+    $node->add(
+        get_string('overrides', 'mod_confsubmissions'),
+        new moodle_url('/mod/confsubmissions/overrides.php', ['id' => $cm->id]),
+        navigation_node::TYPE_SETTING,
+        null,
+        'mod_confsubmissions_overrides',
+        new pix_icon('i/calendar', '')
+    );
 }

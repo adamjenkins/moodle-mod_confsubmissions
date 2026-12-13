@@ -22,6 +22,7 @@ use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\contextlist;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
+use mod_confsubmissions\local\overrides;
 
 /**
  * Privacy provider for mod_confsubmissions.
@@ -86,6 +87,12 @@ class provider implements
             'userid'           => 'privacy:metadata:confsubmissions_typeaccess:userid',
         ], 'privacy:metadata:confsubmissions_typeaccess');
 
+        $collection->add_database_table('confsubmissions_override', [
+            'userid'    => 'privacy:metadata:confsubmissions_override:userid',
+            'timeopen'  => 'privacy:metadata:confsubmissions_override:timeopen',
+            'timeclose' => 'privacy:metadata:confsubmissions_override:timeclose',
+        ], 'privacy:metadata:confsubmissions_override');
+
         // Submission notifications are sent with message_send() (classes/local/notifier.php).
         $collection->add_subsystem_link('core_message', [], 'privacy:metadata:core_message');
 
@@ -130,6 +137,17 @@ class provider implements
               WHERE ta.userid = :userid",
             ['contextlevel' => CONTEXT_MODULE, 'userid' => $userid]
         );
+
+        // Users with their own override of the dates.
+        $contextlist->add_from_sql(
+            "SELECT c.id
+               FROM {context} c
+               JOIN {course_modules} cm ON cm.id = c.instanceid AND c.contextlevel = :contextlevel
+               JOIN {modules} m ON m.id = cm.module AND m.name = 'confsubmissions'
+               JOIN {confsubmissions_override} o ON o.confsubmissions = cm.instance
+              WHERE o.userid = :userid",
+            ['contextlevel' => CONTEXT_MODULE, 'userid' => $userid]
+        );
         return $contextlist;
     }
 
@@ -167,6 +185,14 @@ class provider implements
                JOIN {confsubmissions_submissiontype} st ON st.id = ta.submissiontypeid
               WHERE st.confsubmissions = :instanceid3 AND ta.userid IS NOT NULL",
             ['instanceid3' => $cm->instance]
+        );
+
+        $userlist->add_from_sql(
+            'userid',
+            "SELECT o.userid
+               FROM {confsubmissions_override} o
+              WHERE o.confsubmissions = :instanceid4 AND o.userid IS NOT NULL",
+            ['instanceid4' => $cm->instance]
         );
     }
 
@@ -232,6 +258,23 @@ class provider implements
                     ['submissiontypes'],
                     (object) ['submissiontypes' => $opentypes]
                 );
+            }
+
+            // This user's own override of the opening and closing dates.
+            $override = $DB->get_record(
+                'confsubmissions_override',
+                ['confsubmissions' => $confsubmissions->id, 'userid' => $userid]
+            );
+            if ($override) {
+                $dates = [];
+                foreach (['timeopen', 'timeclose'] as $field) {
+                    if ($override->$field !== null) {
+                        $dates[$field] = $override->$field
+                            ? \core_privacy\local\request\transform::datetime($override->$field)
+                            : get_string($field === 'timeopen' ? 'noopen' : 'noclose', 'mod_confsubmissions');
+                    }
+                }
+                writer::with_context($context)->export_data(['override'], (object) $dates);
             }
 
             // Submissions owned by this user: export in full, including speakers and
@@ -352,6 +395,12 @@ class provider implements
             )',
             [$confsubmissions->id]
         );
+
+        // User overrides go (with their calendar events); group overrides are not personal data.
+        overrides::delete_where(
+            'confsubmissions = ? AND userid IS NOT NULL',
+            [$confsubmissions->id]
+        );
     }
 
     /**
@@ -412,6 +461,8 @@ class provider implements
                 'userid = ? AND submissiontypeid IN (SELECT id FROM {confsubmissions_submissiontype} WHERE confsubmissions = ?)',
                 [$userid, $confsubmissions->id]
             );
+
+            overrides::delete_where('confsubmissions = ? AND userid = ?', [$confsubmissions->id, $userid]);
         }
     }
 
@@ -473,6 +524,11 @@ class provider implements
             'confsubmissions_typeaccess',
             "userid $usersql2 AND submissiontypeid IN (SELECT id FROM {confsubmissions_submissiontype} WHERE confsubmissions = ?)",
             array_merge($userparams2, [$confsubmissions->id])
+        );
+
+        overrides::delete_where(
+            "confsubmissions = ? AND userid $usersql2",
+            array_merge([$confsubmissions->id], $userparams2)
         );
     }
 }

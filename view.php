@@ -32,6 +32,7 @@ require_once($CFG->dirroot . '/mod/confsubmissions/lib.php');
 
 use mod_confsubmissions\api;
 use mod_confsubmissions\local\intro;
+use mod_confsubmissions\local\overrides;
 use mod_confsubmissions\local\overview;
 use mod_confsubmissions\local\tables;
 use mod_confsubmissions\local\typeaccess;
@@ -86,8 +87,9 @@ $PAGE->set_context($context);
 // manual format_module_intro() box this page renders itself below.
 $PAGE->activityheader->set_attrs(['description' => '']);
 
-$callisopen = ($confsubmissions->timeopen == 0 || time() >= $confsubmissions->timeopen)
-    && ($confsubmissions->timeclose == 0 || time() < $confsubmissions->timeclose);
+// The call's dates for THIS user: the activity's, or their user or group override's.
+$mydates = overrides::effective_dates($confsubmissions, (int) $USER->id);
+$callisopen = overrides::is_open($confsubmissions, (int) $USER->id);
 
 $tracknames = [];
 foreach (api::get_tracks($cm->id) as $track) {
@@ -213,12 +215,12 @@ echo $OUTPUT->header();
 // reading the call misses the deadline (the activity header above already
 // lists both dates in the standard small style).
 $closedate = '';
-if ($confsubmissions->timeclose) {
+if ($mydates['timeclose']) {
     $closedate = html_writer::div(
         get_string(
-            time() < $confsubmissions->timeclose ? 'closedatebanner' : 'closeddatebanner',
+            time() < $mydates['timeclose'] ? 'closedatebanner' : 'closeddatebanner',
             'mod_confsubmissions',
-            userdate($confsubmissions->timeclose, get_string('strftimedaydatetime', 'langconfig'))
+            userdate($mydates['timeclose'], get_string('strftimedaydatetime', 'langconfig'))
         ),
         'mod_confsubmissions-closedate'
     );

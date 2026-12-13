@@ -55,7 +55,11 @@ foreach ($instances as $cm) {
     if (!$cm->uservisible) {
         continue;
     }
-    $record = $DB->get_record('confsubmissions', ['id' => $cm->instance], 'id, name, timeopen, timeclose', MUST_EXIST);
+    $record = $DB->get_record('confsubmissions', ['id' => $cm->instance], 'id, course, name, timeopen, timeclose', MUST_EXIST);
+    // The dates that apply to this user (their user or group override, if any).
+    $dates = \mod_confsubmissions\local\overrides::effective_dates($record, (int) $USER->id);
+    $record->timeopen = $dates['timeopen'];
+    $record->timeclose = $dates['timeclose'];
     $record->cmid = $cm->id;
     $visible[] = $record;
 }

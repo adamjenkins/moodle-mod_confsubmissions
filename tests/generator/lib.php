@@ -79,4 +79,29 @@ class mod_confsubmissions_generator extends testing_module_generator {
         \mod_confsubmissions\api::sync_speakers($id, [['userid' => (int) $record['userid']]]);
         return $id;
     }
+
+    /**
+     * Creates a user or group override of the dates directly (no capability or target
+     * checks: those are \mod_confsubmissions\local\overrides::save()'s, tested there), and
+     * refreshes the activity's calendar events.
+     *
+     * @param array $record confsubmissionsid, and userid or groupid; timeopen and timeclose
+     *     optional (missing or null = the activity's own)
+     * @return int The override id
+     */
+    public function create_override(array $record): int {
+        global $DB;
+
+        $id = (int) $DB->insert_record(\mod_confsubmissions\local\overrides::TABLE, (object) [
+            'confsubmissions' => (int) $record['confsubmissionsid'],
+            'userid' => isset($record['userid']) ? (int) $record['userid'] : null,
+            'groupid' => isset($record['groupid']) ? (int) $record['groupid'] : null,
+            'timeopen' => isset($record['timeopen']) ? (int) $record['timeopen'] : null,
+            'timeclose' => isset($record['timeclose']) ? (int) $record['timeclose'] : null,
+        ]);
+        \mod_confsubmissions\local\overrides::update_calendar(
+            $DB->get_record('confsubmissions', ['id' => $record['confsubmissionsid']], '*', MUST_EXIST)
+        );
+        return $id;
+    }
 }

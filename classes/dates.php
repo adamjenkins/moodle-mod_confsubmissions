@@ -30,11 +30,12 @@ declare(strict_types=1);
 namespace mod_confsubmissions;
 
 use core\activity_dates;
+use mod_confsubmissions\local\overrides;
 
 /**
  * Supplies the submissions open/close dates shown on the course page and in
- * the activity header, read from the cm customdata that
- * confsubmissions_get_coursemodule_info() caches.
+ * the activity header: the cm customdata that confsubmissions_get_coursemodule_info()
+ * caches, with the user's own override applied.
  *
  * @package    mod_confsubmissions
  * @copyright  2021 Shamim Rezaie <shamim@moodle.com>
@@ -48,8 +49,16 @@ class dates extends activity_dates {
      * @return array
      */
     protected function get_dates(): array {
-        $timeopen = (int) ($this->cm->customdata['timeopen'] ?? 0);
-        $timeclose = (int) ($this->cm->customdata['timeclose'] ?? 0);
+        // The cached customdata holds the activity's own dates (shared by every user); a user
+        // or group override replaces them for this user, as mod_quiz's dates class does.
+        $effective = overrides::effective_dates((object) [
+            'id' => (int) $this->cm->instance,
+            'course' => (int) $this->cm->course,
+            'timeopen' => (int) ($this->cm->customdata['timeopen'] ?? 0),
+            'timeclose' => (int) ($this->cm->customdata['timeclose'] ?? 0),
+        ], (int) $this->userid);
+        $timeopen = $effective['timeopen'];
+        $timeclose = $effective['timeclose'];
         $now = time();
         $dates = [];
 

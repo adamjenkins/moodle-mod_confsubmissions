@@ -83,14 +83,10 @@ if (!empty($submission->submissiontypeid) && isset($types[$submission->submissio
     $typename = get_string('notype', 'mod_confsubmissions');
 }
 
-$callisopen = ($confsubmissions->timeopen == 0 || time() >= $confsubmissions->timeopen)
-    && ($confsubmissions->timeclose == 0 || time() < $confsubmissions->timeclose);
-// Same rule edit.php itself enforces: an owner may edit while the call is open;
-// an editany holder may edit regardless of the call window. Previously this was
-// "$isowner && $callisopen", which hid the Edit link from editany holders (the
-// list view offered it) and showed it to owners whose :submit had been revoked.
-$iseditanyhere = !$isowner && has_capability('mod/confsubmissions:editany', $context);
-$canedit = api::can_edit_submission($submission, $context) && ($callisopen || $iseditanyhere);
+// Same rule edit.php itself enforces: an owner may edit while the call is open on their own
+// dates (their override, if any); an editany holder may edit someone else's submission
+// regardless of the call window.
+$canedit = api::can_edit_now($submission, $confsubmissions, $context);
 $editurl = $canedit
     ? new moodle_url('/mod/confsubmissions/edit.php', ['id' => $cm->id, 'submissionid' => $submission->id])
     : null;

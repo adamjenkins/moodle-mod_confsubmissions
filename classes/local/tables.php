@@ -409,6 +409,97 @@ class tables {
     }
 
     /**
+     * The user or group overrides of the opening and closing dates (overrides.php).
+     *
+     * A date the override leaves to the activity shows "Not overridden" and sorts by the
+     * activity's own date; 0 shows "No opening (closing) date".
+     *
+     * @param moodle_url $baseurl The page URL (with id and mode)
+     * @param string $mode user or group
+     * @param \stdClass[] $overrides Overrides; user ones carry the user's name fields, group ones
+     *     the group's name as groupname, and every one an inactive flag
+     * @param \stdClass $instance The confsubmissions record
+     * @param int $courseid The course, for the user links
+     * @param bool $canedit Whether to show the edit, duplicate and delete actions
+     * @return sortable_table
+     */
+    public static function overrides(
+        moodle_url $baseurl,
+        string $mode,
+        array $overrides,
+        \stdClass $instance,
+        int $courseid,
+        bool $canedit
+    ): sortable_table {
+        global $OUTPUT;
+
+        $columns = [
+            'name' => $mode === 'group' ? get_string('group') : get_string('user'),
+            'timeopen' => get_string('timeopen', 'mod_confsubmissions'),
+            'timeclose' => get_string('timeclose', 'mod_confsubmissions'),
+        ];
+        if ($canedit) {
+            $columns['actions'] = html_writer::span(get_string('actions'), 'visually-hidden');
+        }
+        $table = new sortable_table($mode . 'overrides', $baseurl, $columns, ['actions']);
+
+        $editurl = new moodle_url('/mod/confsubmissions/overrideedit.php', ['id' => $baseurl->get_param('id')]);
+        foreach ($overrides as $override) {
+            if ($mode === 'group') {
+                $name = format_string($override->groupname);
+                $namekey = $name;
+            } else {
+                $fullname = fullname($override);
+                $name = html_writer::link(
+                    new moodle_url('/user/view.php', ['id' => $override->userid, 'course' => $courseid]),
+                    s($fullname)
+                );
+                $namekey = $fullname;
+            }
+            if (!empty($override->inactive)) {
+                $name .= ' *';
+            }
+
+            $cells = ['name' => $name];
+            $keys = ['name' => $namekey];
+            foreach (['timeopen' => 'noopen', 'timeclose' => 'noclose'] as $field => $none) {
+                if ($override->$field === null) {
+                    $cells[$field] = html_writer::span(get_string('notoverridden', 'mod_confsubmissions'), 'text-muted');
+                    $keys[$field] = (int) $instance->$field;
+                } else if ((int) $override->$field === 0) {
+                    $cells[$field] = get_string($none, 'mod_confsubmissions');
+                    $keys[$field] = 0;
+                } else {
+                    $cells[$field] = userdate((int) $override->$field);
+                    $keys[$field] = (int) $override->$field;
+                }
+            }
+
+            if ($canedit) {
+                $cells['actions'] = $OUTPUT->action_icon(
+                    new moodle_url($editurl, ['overrideid' => $override->id]),
+                    new pix_icon('t/edit', get_string('edit')),
+                    null,
+                    ['title' => get_string('edit')]
+                ) . ' ' . $OUTPUT->action_icon(
+                    new moodle_url($editurl, ['overrideid' => $override->id, 'action' => 'duplicate']),
+                    new pix_icon('t/copy', get_string('duplicate')),
+                    null,
+                    ['title' => get_string('duplicate')]
+                ) . ' ' . $OUTPUT->action_icon(
+                    new moodle_url($baseurl, ['delete' => $override->id, 'sesskey' => sesskey()]),
+                    new pix_icon('t/delete', get_string('delete')),
+                    null,
+                    ['title' => get_string('delete')]
+                );
+            }
+
+            $table->add_row($cells, $keys, !empty($override->inactive) ? 'dimmed_text' : '');
+        }
+        return $table;
+    }
+
+    /**
      * A submission's track name, or "No track".
      *
      * @param \stdClass $submission The submission

@@ -59,6 +59,7 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
             '/activity/confsubmissions/submissiontypes/submissiontype/typeaccesses/typeaccess'
         );
         $paths[] = new restore_path_element('confsubmissions_field', '/activity/confsubmissions/fields/field');
+        $paths[] = new restore_path_element('confsubmissions_override', '/activity/confsubmissions/overrides/override');
         $paths[] = new restore_path_element(
             'confsubmissions_notiftemplate',
             '/activity/confsubmissions/notiftemplates/notiftemplate'
@@ -218,6 +219,54 @@ class restore_confsubmissions_activity_structure_step extends restore_activity_s
         if (!empty($record->userid) || !empty($record->groupid)) {
             $DB->insert_record('confsubmissions_typeaccess', $record);
         }
+    }
+
+    /**
+     * Restores a user or group override of the dates, as quiz does: a user override only with
+     * user data, the user and group ids mapped, the dates moved with the course.
+     *
+     * @param array|stdClass $data The parsed override element
+     * @return void
+     */
+    protected function process_confsubmissions_override($data) {
+        global $DB;
+
+        $data = (object) $data;
+        $oldid = $data->id;
+
+        if (!$this->get_setting_value('userinfo') && $data->userid !== null) {
+            return;
+        }
+
+        $data->confsubmissions = $this->get_new_parentid('confsubmissions');
+        if ($data->userid !== null) {
+            $data->userid = $this->get_mappingid('user', $data->userid) ?: null;
+        }
+        if ($data->groupid !== null) {
+            $oldgroupid = (int) $data->groupid;
+            $data->groupid = $this->get_mappingid('group', $oldgroupid) ?: null;
+            if (
+                !$data->groupid
+                && $this->task->is_samesite()
+                && $DB->record_exists('groups', ['id' => $oldgroupid, 'courseid' => $this->get_courseid()])
+            ) {
+                // Duplicating the activity within its course restores no groups.
+                $data->groupid = $oldgroupid;
+            }
+        }
+        if (empty($data->userid) && empty($data->groupid)) {
+            return;
+        }
+
+        // Null keeps the activity's date and 0 is "no restriction": neither moves.
+        foreach (['timeopen', 'timeclose'] as $field) {
+            if ($data->$field !== null && (int) $data->$field !== 0) {
+                $data->$field = $this->apply_date_offset($data->$field);
+            }
+        }
+
+        $newitemid = $DB->insert_record('confsubmissions_override', $data);
+        $this->set_mapping('confsubmissions_override', $oldid, $newitemid);
     }
 
     /**

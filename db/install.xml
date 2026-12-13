@@ -171,5 +171,21 @@
         <INDEX NAME="confsubmissionstype" UNIQUE="true" FIELDS="confsubmissions, notiftype" COMMENT="At most one template per notification type per instance"/>
       </INDEXES>
     </TABLE>
+    <TABLE NAME="confsubmissions_override" COMMENT="User and group overrides of the call's opening and closing dates, as mod_quiz's quiz_overrides">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="confsubmissions" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" DEFAULT="0" COMMENT="Foreign key to confsubmissions table"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="The group this override applies to; null for a user override"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="The user this override applies to; null for a group override"/>
+        <FIELD NAME="timeopen" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Overridden opening time; null keeps the activity's own, 0 means no restriction"/>
+        <FIELD NAME="timeclose" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Overridden closing time; null keeps the activity's own, 0 means no restriction"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="confsubmissions" TYPE="foreign" FIELDS="confsubmissions" REFTABLE="confsubmissions" REFFIELDS="id"/>
+        <KEY NAME="groupid" TYPE="foreign" FIELDS="groupid" REFTABLE="groups" REFFIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
   </TABLES>
 </XMLDB>

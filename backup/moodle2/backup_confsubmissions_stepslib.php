@@ -78,6 +78,11 @@ class backup_confsubmissions_activity_structure_step extends backup_activity_str
             'notiftype', 'subject', 'body', 'bodyformat', 'timecreated', 'timemodified',
         ]);
 
+        $overrides = new backup_nested_element('overrides');
+        $override = new backup_nested_element('override', ['id'], [
+            'userid', 'groupid', 'timeopen', 'timeclose',
+        ]);
+
         $submissions = new backup_nested_element('submissions');
         $submission = new backup_nested_element('submission', ['id'], [
             'userid', 'title', 'abstract', 'trackid', 'submissiontypeid', 'status',
@@ -115,6 +120,9 @@ class backup_confsubmissions_activity_structure_step extends backup_activity_str
         $confsubmissions->add_child($notiftemplates);
         $notiftemplates->add_child($notiftemplate);
 
+        $confsubmissions->add_child($overrides);
+        $overrides->add_child($override);
+
         $confsubmissions->add_child($submissions);
         $submissions->add_child($submission);
 
@@ -145,6 +153,17 @@ class backup_confsubmissions_activity_structure_step extends backup_activity_str
         $field->set_source_table('confsubmissions_field', ['confsubmissions' => backup::VAR_PARENTID], 'sortorder ASC');
         $notiftemplate->set_source_table('confsubmissions_notiftemplate', ['confsubmissions' => backup::VAR_PARENTID]);
 
+        // Date overrides, as quiz backs them up: user overrides only with user data, group
+        // overrides only when groups are included.
+        $overrideparams = ['confsubmissions' => backup::VAR_PARENTID];
+        if (!$userinfo) {
+            $overrideparams['userid'] = backup_helper::is_sqlparam(null);
+        }
+        if (!$this->get_setting_value('groups')) {
+            $overrideparams['groupid'] = backup_helper::is_sqlparam(null);
+        }
+        $override->set_source_table('confsubmissions_override', $overrideparams);
+
         // The rest only happen if we are including user info.
         if ($userinfo) {
             $submission->set_source_table('confsubmissions_submission', ['confsubmissions' => backup::VAR_PARENTID]);
@@ -161,6 +180,8 @@ class backup_confsubmissions_activity_structure_step extends backup_activity_str
         $typeaccess->annotate_ids('user', 'userid');
         $typeaccess->annotate_ids('group', 'groupid');
         $speaker->annotate_ids('user', 'userid');
+        $override->annotate_ids('user', 'userid');
+        $override->annotate_ids('group', 'groupid');
 
         // Define file annotations.
         $confsubmissions->annotate_files('mod_confsubmissions', 'intro', null);

@@ -16,6 +16,8 @@
 
 namespace mod_confsubmissions;
 
+use mod_confsubmissions\local\overrides;
+
 /**
  * Public integration surface for downstream conference-tools plugins
  * (mod_confprogram, mod_confscheduler, mod_confcheckin).
@@ -103,6 +105,61 @@ class api {
         }
 
         return has_capability('mod/confsubmissions:editany', $context, $userid);
+    }
+
+    /**
+     * Whether $userid may start a new submission now: they hold mod/confsubmissions:submit and
+     * the call is open on THEIR dates (the activity's, or their user or group override's).
+     *
+     * @param \stdClass $instance The confsubmissions record
+     * @param \context $context The confsubmissions module context
+     * @param int|null $userid The user to check; defaults to the current $USER
+     * @param int|null $now The time to check; defaults to now
+     * @return bool
+     */
+    public static function can_submit_now(
+        \stdClass $instance,
+        \context $context,
+        ?int $userid = null,
+        ?int $now = null
+    ): bool {
+        global $USER;
+
+        $userid = $userid ?? (int) $USER->id;
+        return has_capability('mod/confsubmissions:submit', $context, $userid)
+            && overrides::is_open($instance, $userid, $now);
+    }
+
+    /**
+     * Whether $userid may edit $submission now: can_edit_submission(), and either the call is
+     * open on the EDITING user's own dates (their override, not the submitter's or a
+     * co-presenter's), or they edit someone else's submission with mod/confsubmissions:editany,
+     * which is not bound to the call's dates.
+     *
+     * @param \stdClass $submission The confsubmissions_submission record
+     * @param \stdClass $instance The confsubmissions record
+     * @param \context $context The confsubmissions module context
+     * @param int|null $userid The user to check; defaults to the current $USER
+     * @param int|null $now The time to check; defaults to now
+     * @return bool
+     */
+    public static function can_edit_now(
+        \stdClass $submission,
+        \stdClass $instance,
+        \context $context,
+        ?int $userid = null,
+        ?int $now = null
+    ): bool {
+        global $USER;
+
+        $userid = $userid ?? (int) $USER->id;
+        if (!self::can_edit_submission($submission, $context, $userid)) {
+            return false;
+        }
+        if ((int) $submission->userid !== $userid) {
+            return true;
+        }
+        return overrides::is_open($instance, $userid, $now);
     }
 
     /**

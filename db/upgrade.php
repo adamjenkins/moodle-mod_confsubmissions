@@ -521,5 +521,25 @@ function xmldb_confsubmissions_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026112500, 'confsubmissions');
     }
 
+    if ($oldversion < 2026121300) {
+        // User and group overrides of the opening and closing dates.
+        $table = new xmldb_table('confsubmissions_override');
+        if (!$dbman->table_exists($table)) {
+            $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+            $table->add_field('confsubmissions', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('groupid', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+            $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+            $table->add_field('timeopen', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+            $table->add_field('timeclose', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+            $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+            $table->add_key('confsubmissions', XMLDB_KEY_FOREIGN, ['confsubmissions'], 'confsubmissions', ['id']);
+            $table->add_key('groupid', XMLDB_KEY_FOREIGN, ['groupid'], 'groups', ['id']);
+            $table->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+            $dbman->create_table($table);
+        }
+
+        upgrade_mod_savepoint(true, 2026121300, 'confsubmissions');
+    }
+
     return true;
 }
