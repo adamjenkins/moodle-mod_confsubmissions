@@ -384,4 +384,34 @@ final class notifier_test extends advanced_testcase {
         $this->assertStringContainsString('&lt;p&gt;literal&lt;/p&gt;', $html);
         $this->assertStringContainsString('<br />', $html);
     }
+
+    /**
+     * A body stored as Moodle auto-format or Markdown is rendered to HTML too, with placeholder
+     * values escaped exactly once; only plain text is escaped as a whole (owner, 2026-12-13).
+     */
+    public function test_moodle_and_markdown_bodies_are_rendered_as_html(): void {
+        $this->resetAfterTest();
+        $title = "D'Arcy & Co";
+        $raw = format_string($title, true, ['escape' => false]);
+        $cases = [
+            'moodle' => [FORMAT_MOODLE, '<p>Hello [[fullname]]</p><div>[[submissiontitle]]</div>', '<p>Hello '],
+            'markdown' => [FORMAT_MARKDOWN, "**Received** [[submissiontitle]]", '<strong>Received</strong>'],
+        ];
+        foreach ($cases as $label => [$format, $body, $expected]) {
+            [$instance, , $submissionid] = $this->html_fixture($title);
+            $this->store_template((int) $instance->id, 'created', 'Subject', $body, $format);
+
+            $sink = $this->redirectMessages();
+            notifier::notify_submission_created($submissionid);
+            $messages = $sink->get_messages_by_component_and_type('mod_confsubmissions', 'submissioncreated');
+            $sink->close();
+
+            $html = reset($messages)->fullmessagehtml;
+            $this->assertStringContainsString($expected, $html, $label);
+            $this->assertStringNotContainsString('&lt;p&gt;', $html, $label);
+            $this->assertStringNotContainsString('**', $html, $label);
+            $this->assertStringContainsString(s($raw), $html, $label);
+            $this->assertStringNotContainsString(s(s($raw)), $html, $label);
+        }
+    }
 }

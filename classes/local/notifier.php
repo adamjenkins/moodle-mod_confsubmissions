@@ -93,16 +93,18 @@ class notifier {
     }
 
     /**
-     * Whether a stored body format is HTML. FORMAT_HTML is the string '1'
-     * (lib/weblib.php) while the database and get_template() give an int, so a
-     * strict comparison with the constant is always false: it escaped every HTML
-     * template and the email showed literal <p> and <div> tags (owner, 2026-12-13).
+     * Whether a stored body format is plain text, the only format whose body is escaped as a
+     * whole; every other format (HTML, Moodle auto-format, Markdown) is rendered to HTML. The
+     * FORMAT_* constants are strings ('1' for HTML, lib/weblib.php) while the database and
+     * get_template() give an int, so a strict comparison with a constant is always false: it
+     * escaped every HTML template and the email showed literal <p> and <div> tags (owner,
+     * 2026-12-13).
      *
      * @param int|string $format The body format
      * @return bool
      */
-    public static function is_html($format): bool {
-        return (int) $format === (int) FORMAT_HTML;
+    public static function is_plain($format): bool {
+        return (int) $format === (int) FORMAT_PLAIN;
     }
 
     /**
@@ -145,6 +147,11 @@ class notifier {
 
         $template = self::get_template((int) $confsubmissions->id, 'created');
         $course = get_course((int) $confsubmissions->course);
+        $cm = get_coursemodule_from_instance('confsubmissions', (int) $confsubmissions->id, 0, false, IGNORE_MISSING);
+        if (!$cm) {
+            return;
+        }
+        $modulecontext = \context_module::instance($cm->id);
 
         foreach (api::get_speakers($submissionid) as $speaker) {
             if (empty($speaker->userid)) {
@@ -173,7 +180,7 @@ class notifier {
                 'submissiontitle' => format_string($submission->title, true, ['escape' => false]),
                 'coursename'      => format_string($course->fullname, true, ['escape' => false]),
             ];
-            $bodycontext = self::is_html($template['bodyformat']) ? array_map('s', $rawcontext) : $rawcontext;
+            $bodycontext = self::is_plain($template['bodyformat']) ? $rawcontext : array_map('s', $rawcontext);
 
             self::send(
                 $touser,
@@ -181,7 +188,8 @@ class notifier {
                 self::render($template['subject'], $rawcontext),
                 self::render($template['body'], $bodycontext),
                 $template['bodyformat'],
-                (int) $confsubmissions->course
+                (int) $confsubmissions->course,
+                $modulecontext
             );
         }
     }
@@ -217,7 +225,7 @@ class notifier {
             'submitterfullname' => $submitter ? format_string(fullname($submitter), true, ['escape' => false]) : '',
             'coursename'        => format_string($course->fullname, true, ['escape' => false]),
         ];
-        $bodycontext = self::is_html($template['bodyformat']) ? array_map('s', $rawcontext) : $rawcontext;
+        $bodycontext = self::is_plain($template['bodyformat']) ? $rawcontext : array_map('s', $rawcontext);
 
         // Recipients are resolved by capability, not by the 'editingteacher' role
         // shortname: a site that renamed or removed that role would previously hit
@@ -252,7 +260,8 @@ class notifier {
                 self::render($template['subject'], $rawcontext),
                 self::render($template['body'], $bodycontext),
                 $template['bodyformat'],
-                (int) $confsubmissions->course
+                (int) $confsubmissions->course,
+                $modulecontext
             );
         }
     }
@@ -268,8 +277,9 @@ class notifier {
      * @param string $messagename One of the providers registered in db/messages.php
      * @param string $subject Already placeholder-rendered
      * @param string $body Already placeholder-rendered
-     * @param int $bodyformat FORMAT_HTML or FORMAT_PLAIN
+     * @param int $bodyformat The body's FORMAT_* value
      * @param int $courseid The course id, used to build the contexturl
+     * @param \context $context The activity's context, for format_text()
      * @return void
      */
     private static function send(
@@ -278,9 +288,14 @@ class notifier {
         string $subject,
         string $body,
         int $bodyformat,
-        int $courseid
+        int $courseid,
+        \context $context
     ): void {
-        $bodyhtml = self::is_html($bodyformat) ? $body : nl2br(s($body));
+        // Plain text is escaped as a whole; every other format is rendered (and cleaned) to
+        // HTML. Placeholder values in a non-plain body were already escaped once.
+        $bodyhtml = self::is_plain($bodyformat)
+            ? nl2br(s($body))
+            : format_text($body, $bodyformat, ['context' => $context, 'noclean' => false]);
 
         $message = new \core\message\message();
         $message->component = 'mod_confsubmissions';
