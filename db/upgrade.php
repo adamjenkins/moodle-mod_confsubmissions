@@ -29,7 +29,7 @@
  * @return bool
  */
 function xmldb_confsubmissions_upgrade($oldversion) {
-    global $DB;
+    global $CFG, $DB;
 
     $dbman = $DB->get_manager();
 
@@ -539,6 +539,15 @@ function xmldb_confsubmissions_upgrade($oldversion) {
         }
 
         upgrade_mod_savepoint(true, 2026121300, 'confsubmissions');
+    }
+
+    if ($oldversion < 2026121301) {
+        // Activities made before 2026121300 have no calendar events (the plugin had none):
+        // create the opening and closing events, and any overrides', for every one.
+        require_once($CFG->dirroot . '/mod/confsubmissions/lib.php');
+        confsubmissions_refresh_events();
+
+        upgrade_mod_savepoint(true, 2026121301, 'confsubmissions');
     }
 
     return true;
