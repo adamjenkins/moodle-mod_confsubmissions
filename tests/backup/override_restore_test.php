@@ -21,6 +21,9 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->libdir . '/phpunit/classes/restore_date_testcase.php');
 require_once($CFG->dirroot . '/mod/confsubmissions/backup/moodle2/restore_confsubmissions_stepslib.php');
+// The backup includes do not load backup_activity_structure_step (backup/moodle2/backup_stepslib.php); the plan
+// builder does. Without it, loading this file alone (as CI does) fails before any test runs.
+require_once($CFG->dirroot . '/backup/moodle2/backup_plan_builder.class.php');
 require_once($CFG->dirroot . '/mod/confsubmissions/backup/moodle2/backup_confsubmissions_stepslib.php');
 
 use PHPUnit\Framework\Attributes\CoversClass;
