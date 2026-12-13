@@ -30,6 +30,7 @@ Feature: Teachers give users and groups their own submission dates
       | activity        | name            | course | idnumber | timeclose     |
       | confsubmissions | Call for papers | C1     | cfp1     | ##yesterday## |
 
+  @javascript
   Scenario: A teacher adds a user override and a group override, and only those students may still submit
     Given I am on the "cfp1" "Activity" page logged in as "teacher1"
     And I navigate to "Overrides" in current page administration

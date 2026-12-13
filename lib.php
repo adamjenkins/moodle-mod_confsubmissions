@@ -159,7 +159,11 @@ function confsubmissions_add_instance(stdClass $data, ?mod_confsubmissions_mod_f
     $data->id = $DB->insert_record('confsubmissions', $data);
 
     // Calendar events for the opening and closing dates.
-    \mod_confsubmissions\local\overrides::update_calendar($data, (int) ($data->coursemodule ?? 0) ?: null);
+    // From the database: the form data may leave out fields that take their defaults.
+    \mod_confsubmissions\local\overrides::update_calendar(
+        $DB->get_record('confsubmissions', ['id' => $data->id], '*', MUST_EXIST),
+        (int) ($data->coursemodule ?? 0) ?: null
+    );
 
     return $data->id;
 }

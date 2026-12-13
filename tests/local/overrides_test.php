@@ -350,7 +350,8 @@ final class overrides_test extends advanced_testcase {
         $cm = get_fast_modinfo($this->course)->get_cm($this->instance->cmid);
         $this->setUser($this->teacher);
 
-        $this->assertSame([(int) $this->group1->id], array_map('intval', array_keys(overrides::allowed_groups($cm, $this->context))));
+        $groups = array_map('intval', array_keys(overrides::allowed_groups($cm, $this->context)));
+        $this->assertSame([(int) $this->group1->id], $groups);
         $users = overrides::allowed_users($cm, $this->context);
         $this->assertArrayHasKey($this->alice->id, $users);
         $this->assertArrayNotHasKey($this->bob->id, $users);

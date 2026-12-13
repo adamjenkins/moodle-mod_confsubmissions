@@ -78,8 +78,8 @@ final class override_provider_test extends provider_testcase {
      */
     public function test_metadata_declares_overrides(): void {
         $tables = [];
-        foreach (provider::get_metadata(new \core_privacy\local\metadata\collection('mod_confsubmissions'))
-                ->get_collection() as $item) {
+        $collection = provider::get_metadata(new \core_privacy\local\metadata\collection('mod_confsubmissions'));
+        foreach ($collection->get_collection() as $item) {
             $tables[] = $item->get_name();
         }
         $this->assertContains('confsubmissions_override', $tables);
@@ -89,7 +89,10 @@ final class override_provider_test extends provider_testcase {
      * A user whose only data is an override is found by context and by user list.
      */
     public function test_override_alone_is_found(): void {
-        $this->assertContains($this->context->id, provider::get_contexts_for_userid((int) $this->alice->id)->get_contextids());
+        $this->assertContains(
+            (int) $this->context->id,
+            array_map('intval', provider::get_contexts_for_userid((int) $this->alice->id)->get_contextids())
+        );
 
         $userlist = new userlist($this->context, 'mod_confsubmissions');
         provider::get_users_in_context($userlist);
