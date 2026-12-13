@@ -25,7 +25,7 @@
     Example context (json):
     {
         "title": "My great talk",
-        "abstract": "This talk is about...",
+        "abstract": "<p>This talk is about...</p>",
         "trackpill": "<span class=\"mod_confsubmissions-track-pill\">Track A</span>",
         "hastypename": true,
         "typename": "Workshop",
@@ -37,7 +37,7 @@
         ],
         "hasfields": true,
         "fields": [
-            {"label": "Presentation language", "value": "English"}
+            {"label": "Presentation language", "value": "English", "valuehtml": ""}
         ],
         "canedit": true,
         "editurl": "#"
@@ -73,7 +73,7 @@
         <dd class="col-sm-9">{{timemodified}}</dd>
 
         <dt class="col-sm-3">{{#str}}abstract, mod_confsubmissions{{/str}}</dt>
-        {{! "abstract" is pre-escaped with s() then nl2br()'d in submission_detail::export_for_template(), so it is safe to output unescaped here. }}
+        {{! "abstract" is escaped paragraphs from text::paragraphs() in submission_detail::export_for_template(), so it is safe to output unescaped here. }}
         <dd class="col-sm-9">{{{abstract}}}</dd>
 
         <dt class="col-sm-3">{{#str}}speakers, mod_confsubmissions{{/str}}</dt>
@@ -92,7 +92,8 @@
         {{#hasfields}}
         {{#fields}}
         <dt class="col-sm-3">{{label}}</dt>
-        <dd class="col-sm-9">{{value}}</dd>
+        {{! "valuehtml" is escaped paragraphs from text::paragraphs() (long-text answers only). }}
+        <dd class="col-sm-9">{{#valuehtml}}{{{valuehtml}}}{{/valuehtml}}{{^valuehtml}}{{value}}{{/valuehtml}}</dd>
         {{/fields}}
         {{/hasfields}}
     </dl>

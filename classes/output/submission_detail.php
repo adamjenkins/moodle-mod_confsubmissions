@@ -17,6 +17,7 @@
 namespace mod_confsubmissions\output;
 
 use renderable;
+use mod_confsubmissions\local\text;
 use renderer_base;
 use templatable;
 use stdClass;
@@ -118,6 +119,9 @@ class submission_detail implements renderable, templatable {
             }
 
             $fields[] = [
+                // A long-text answer is shown as paragraphs (escaped by text::paragraphs(),
+                // output with {{{valuehtml}}}); every other type stays in 'value'.
+                'valuehtml' => $field->type === 'textarea' ? text::paragraphs($value) : '',
                 // Escape => false, same as 'value' below: the template outputs both via
                 // {{...}}, so Mustache's own auto-escaping must be the only escape --
                 // format_string()'s default escaping on top rendered a field named
@@ -135,7 +139,7 @@ class submission_detail implements renderable, templatable {
             // (user report, 2026-07-08: this is exactly why "Product & Design" rendered as
             // the literal text "Product &amp; Design" on submission.php).
             'title'         => format_string($this->submission->title),
-            'abstract'      => nl2br(s($this->submission->abstract)),
+            'abstract'      => text::paragraphs((string) $this->submission->abstract),
             'trackpill'     => $this->get_track_pill_html(),
             'hastypename'   => $this->typename !== null,
             'typename'      => $this->typename,

@@ -94,3 +94,8 @@
 .mod_confsubmissions-overview caption {
     caption-side: top;
 }
+
+/* Typed text is shown as paragraphs (text::paragraphs()); the last one adds no space below its dd. */
+.mod_confsubmissions-submission-detail dd > p:last-child {
+    margin-bottom: 0;
+}
