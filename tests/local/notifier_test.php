@@ -288,6 +288,21 @@ final class notifier_test extends advanced_testcase {
     }
 
     /**
+     * A value reached the HTML escaped exactly once: decoding the HTML once gives the raw value
+     * back (and not its escaped form, which would mean it was escaped twice), and its "&" is
+     * an entity in the HTML. The cleaner may spell entities differently ("'" for "&#039;").
+     *
+     * @param string $raw The unescaped value, containing "&"
+     * @param string $html The message's HTML body
+     */
+    private function assert_escaped_once(string $raw, string $html): void {
+        $decoded = html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $this->assertStringContainsString($raw, $decoded);
+        $this->assertStringNotContainsString(s($raw), $decoded);
+        $this->assertStringContainsString('&amp;', $html);
+    }
+
+    /**
      * Stores a body template for the activity.
      *
      * @param int $instanceid The activity
@@ -336,8 +351,8 @@ final class notifier_test extends advanced_testcase {
         $html = reset($messages)->fullmessagehtml;
         $this->assertStringNotContainsString('&lt;p&gt;', $html);
         $this->assertStringContainsString('<p>Hello ', $html);
-        $this->assertStringContainsString('<div>' . s($raw) . '</div>', $html);
-        $this->assertStringNotContainsString(s(s($raw)), $html);
+        $this->assertStringContainsString('<div>', $html);
+        $this->assert_escaped_once($raw, $html);
         $this->assertSame('Received: ' . $raw, reset($messages)->subject);
     }
 
@@ -410,8 +425,7 @@ final class notifier_test extends advanced_testcase {
             $this->assertStringContainsString($expected, $html, $label);
             $this->assertStringNotContainsString('&lt;p&gt;', $html, $label);
             $this->assertStringNotContainsString('**', $html, $label);
-            $this->assertStringContainsString(s($raw), $html, $label);
-            $this->assertStringNotContainsString(s(s($raw)), $html, $label);
+            $this->assert_escaped_once($raw, $html);
         }
     }
 }
