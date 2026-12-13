@@ -104,8 +104,8 @@ final class coursepage_closedate_test extends advanced_testcase {
         $instance = $this->activity(1, $this->now - DAYSECS);
         $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
 
-        $this->assert_date_around_intro($this->content_for($instance, (int) $student->id),
-            'activitydate:closed', $this->now - DAYSECS);
+        $content = $this->content_for($instance, (int) $student->id);
+        $this->assert_date_around_intro($content, 'activitydate:closed', $this->now - DAYSECS);
     }
 
     /**
@@ -122,10 +122,10 @@ final class coursepage_closedate_test extends advanced_testcase {
             'timeclose' => $this->now + 30 * DAYSECS,
         ]);
 
-        $this->assert_date_around_intro($this->content_for($instance, (int) $student->id),
-            'activitydate:closes', $this->now + 30 * DAYSECS);
-        $this->assert_date_around_intro($this->content_for($instance, (int) $other->id),
-            'activitydate:closed', $this->now - DAYSECS);
+        $content = $this->content_for($instance, (int) $student->id);
+        $this->assert_date_around_intro($content, 'activitydate:closes', $this->now + 30 * DAYSECS);
+        $content = $this->content_for($instance, (int) $other->id);
+        $this->assert_date_around_intro($content, 'activitydate:closed', $this->now - DAYSECS);
     }
 
     /**
@@ -143,8 +143,8 @@ final class coursepage_closedate_test extends advanced_testcase {
             'timeclose' => $this->now + 20 * DAYSECS,
         ]);
 
-        $this->assert_date_around_intro($this->content_for($instance, (int) $member->id),
-            'activitydate:closes', $this->now + 20 * DAYSECS);
+        $content = $this->content_for($instance, (int) $member->id);
+        $this->assert_date_around_intro($content, 'activitydate:closes', $this->now + 20 * DAYSECS);
     }
 
     /**
@@ -173,7 +173,11 @@ final class coursepage_closedate_test extends advanced_testcase {
      * With an empty description the date is shown once, not twice in a row.
      */
     public function test_empty_description_shows_date_once(): void {
-        $instance = $this->activity(1, $this->now + DAYSECS, '');
+        global $DB;
+        // The generator replaces an empty intro with "Test confsubmissions N", so it is blanked afterwards.
+        $instance = $this->activity(1, $this->now + DAYSECS, '<p></p>');
+        $DB->set_field('confsubmissions', 'intro', '<p></p>', ['id' => $instance->id]);
+        rebuild_course_cache((int) $this->course->id, true);
         $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
 
         $this->assertSame(1, substr_count($this->content_for($instance, (int) $student->id), self::LINE));

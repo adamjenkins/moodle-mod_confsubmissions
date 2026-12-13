@@ -288,7 +288,7 @@ function confsubmissions_cm_info_view(cm_info $cm): void {
     );
     $content = (string) $cm->content;
     // With an empty description the date is shown once rather than twice in a row.
-    $cm->set_content($content === '' ? $line : $line . $content . $line);
+    $cm->set_content(html_is_blank($content) ? $line : $line . $content . $line);
 }
 
 /**
