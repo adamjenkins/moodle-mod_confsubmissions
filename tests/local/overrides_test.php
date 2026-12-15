@@ -377,6 +377,34 @@ final class overrides_test extends advanced_testcase {
     }
 
     /**
+     * Without moodle/site:accessallgroups in a separate-groups activity, an organiser cannot
+     * delete the override of a group they do not see, or of a user outside their groups, by
+     * sending its id (the list does not show it; the edit page already refused it).
+     */
+    public function test_separate_groups_limit_delete(): void {
+        global $DB;
+
+        $groupoverride = $this->override(['groupid' => $this->group2->id, 'timeclose' => $this->now + DAYSECS]);
+        $useroverride = $this->override(['userid' => $this->bob->id, 'timeclose' => $this->now + DAYSECS]);
+        $DB->set_field('course_modules', 'groupmode', SEPARATEGROUPS, ['id' => $this->instance->cmid]);
+        $roleid = $DB->get_field('role', 'id', ['shortname' => 'editingteacher']);
+        assign_capability('moodle/site:accessallgroups', CAP_PROHIBIT, $roleid, $this->context->id, true);
+        $this->getDataGenerator()->create_group_member(['groupid' => $this->group1->id, 'userid' => $this->teacher->id]);
+        rebuild_course_cache($this->course->id, true);
+        $this->setUser($this->teacher);
+
+        foreach ([$groupoverride => 'error:overridegroup', $useroverride => 'error:overrideuser'] as $id => $errorcode) {
+            try {
+                overrides::delete($this->instance(), $this->context, overrides::get_override($this->instance(), $id));
+                $this->fail("Override $id of a group or user the organiser cannot see was deleted");
+            } catch (\moodle_exception $e) {
+                $this->assertSame($errorcode, $e->errorcode);
+            }
+            $this->assertTrue($DB->record_exists(overrides::TABLE, ['id' => $id]));
+        }
+    }
+
+    /**
      * Saving needs mod/confsubmissions:manageoverrides.
      */
     public function test_save_needs_the_capability(): void {

@@ -95,17 +95,14 @@ $customdata = [
     'targets' => $targets,
     'taken' => array_map('intval', $taken),
 ];
+if ($override) {
+    // The organiser must still see the override's user or group, to edit or to duplicate it.
+    overrides::require_can_manage($cm, $context, $override);
+}
 if ($editing) {
-    // The organiser must still see the override's user or group.
     if ($mode === 'group') {
-        if (!array_key_exists((int) $override->groupid, $targets)) {
-            throw new \moodle_exception('error:overridegroup', 'mod_confsubmissions');
-        }
         $customdata['targetname'] = $targets[(int) $override->groupid];
     } else {
-        if (!overrides::sees_user($cm, $context, (int) $override->userid)) {
-            throw new \moodle_exception('error:overrideuser', 'mod_confsubmissions');
-        }
         $customdata['targetname'] = s(fullname($DB->get_record('user', ['id' => $override->userid], '*', MUST_EXIST)));
     }
 }

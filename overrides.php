@@ -60,6 +60,7 @@ $PAGE->set_secondary_active_tab('mod_confsubmissions_overrides');
 if ($deleteid) {
     require_sesskey();
     $override = overrides::get_override($confsubmissions, $deleteid);
+    overrides::require_can_manage($cm, $context, $override);
     $deleteurl = new moodle_url($pageurl, [
         'mode' => $override->userid ? 'user' : 'group',
         'delete' => $deleteid,
@@ -69,13 +70,14 @@ if ($deleteid) {
     $returnurl = new moodle_url($pageurl, ['mode' => $override->userid ? 'user' : 'group']);
 
     if (!$confirm) {
+        // The confirmation is HTML: a user's name is escaped here, a group's by format_string().
         if ($override->userid) {
-            $who = fullname($DB->get_record('user', ['id' => $override->userid], '*', MUST_EXIST));
+            $who = s(fullname($DB->get_record('user', ['id' => $override->userid], '*', MUST_EXIST)));
         } else {
-            $who = format_string(groups_get_group_name($override->groupid) ?: '');
+            $who = format_string(groups_get_group_name($override->groupid) ?: '', true, ['context' => $context]);
         }
         echo $OUTPUT->header();
-        echo $OUTPUT->confirm(get_string('confirmdeleteoverride', 'mod_confsubmissions', s($who)), $deleteurl, $returnurl);
+        echo $OUTPUT->confirm(get_string('confirmdeleteoverride', 'mod_confsubmissions', $who), $deleteurl, $returnurl);
         echo $OUTPUT->footer();
         exit;
     }

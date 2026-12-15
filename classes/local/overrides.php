@@ -225,6 +225,25 @@ class overrides {
     }
 
     /**
+     * Refuses an existing override whose user or group the current user may not see: the
+     * rule for editing, duplicating and deleting one by id.
+     *
+     * @param \cm_info $cm The course module
+     * @param \context_module $context Its context
+     * @param \stdClass $override The override, from get_override()
+     * @throws \moodle_exception error:overrideuser or error:overridegroup
+     */
+    public static function require_can_manage(\cm_info $cm, \context_module $context, \stdClass $override): void {
+        if ($override->userid !== null) {
+            if (!self::sees_user($cm, $context, (int) $override->userid)) {
+                throw new \moodle_exception('error:overrideuser', 'mod_confsubmissions');
+            }
+        } else if (!array_key_exists((int) $override->groupid, self::allowed_groups($cm, $context))) {
+            throw new \moodle_exception('error:overridegroup', 'mod_confsubmissions');
+        }
+    }
+
+    /**
      * Saves an override (new, edited or duplicated) after checking everything the request
      * names, then logs it and refreshes the calendar.
      *
@@ -320,6 +339,8 @@ class overrides {
         if ((int) $override->confsubmissions !== (int) $instance->id) {
             throw new \moodle_exception('invalidrecord', 'error', '', self::TABLE);
         }
+        $cm = get_fast_modinfo((int) $instance->course)->get_cm((int) $context->instanceid);
+        self::require_can_manage($cm, $context, $override);
 
         $DB->delete_records(self::TABLE, ['id' => $override->id]);
         self::trigger('deleted', $override, $instance, $context);
