@@ -1,16 +1,22 @@
 # Changes
 
-## v0.1.9
+## v0.1.10
 
-- Every table sorts by its data columns with a click on the header, both ways: All submissions (title, primary
-  speaker, track, presentation type, status, date submitted; the track and status filters are kept), My
-  submissions, the two overview tables (the total row stays last), the tracks, submission types and optional
-  fields lists, and the course's list of these activities. Action columns do not sort, and the sort is kept for
-  the session, the way Moodle's own tables keep it.
-- The activity is now called "Conference submissions" (sentence case, as Moodle's own names are), in the
-  plugin and activity names, the help text and the README.
-- Bootstrap 5 class names replace the Bootstrap 4 ones Moodle 5 keeps only in its deprecated compatibility layer.
-- New tests: a sort test per table, a Behat scenario that sorts All submissions by clicking Track, and a test that
-  names reach the tables escaped and that a tampered sort request changes nothing.
+- User and group overrides of the call's opening and closing dates, as in the quiz. The activity's **Overrides**
+  page lists user and group overrides, and each can be added, edited, duplicated or deleted. A user override wins
+  over group overrides; for a user in several groups, the earliest opening and the latest closing date apply, and
+  "no closing date" wins. Everyone sees and is held to their own dates: the activity header, the course page, the
+  view page, new submissions and edits. New capability `mod/confsubmissions:manageoverrides` (editing teacher and
+  manager). In a separate-groups activity, an organiser without *Access all groups* manages only the overrides of
+  their own groups and those groups' members. Overrides are logged, backed up and restored (user overrides only with
+  user data), cleared by a course reset option, and covered by the privacy provider.
+- Calendar events for the opening and closing dates, including one per user and group override. The upgrade
+  creates them for existing activities.
+- With "Display description on course page" on, the course page shows each viewer's own closing date above and
+  below the description ("Closes:" / "Closed:").
+- Notification emails with an HTML template are now sent as HTML; before, readers saw the tags as text. Moodle
+  auto-format and Markdown templates are rendered too, and plain-text templates keep their line breaks.
+- Abstracts and long-text answers show as paragraphs: a blank line starts a new paragraph.
+- Releases are now published to the Moodle Plugins directory from GitHub.
 
 See `changelog.md` for the full development history.

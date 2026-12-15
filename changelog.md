@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.10] - 2026-12-16
 
 ### Added
 
@@ -14,7 +14,10 @@
   of the call's dates*, editing teacher and manager); six events (user/group override created, updated, deleted).
   Overrides are backed up and restored as the quiz does (user overrides only with user data, group overrides only
   with groups), cleared by the course reset option *Delete all user and group overrides*, and covered by the privacy
-  provider (user overrides).
+  provider (user overrides). In a separate-groups activity, an organiser without *Access all groups* lists, adds,
+  edits, duplicates and deletes only the overrides of groups they belong to and of those groups' members; an
+  override id sent for any other group or user is refused (the release pre-flight found that delete and duplicate
+  did not check this; fixed before release, `overrides_test::test_separate_groups_limit_delete`).
 - Calendar events for the opening and closing dates, with one event per user override and per group override
   (`{$a} opens` / `{$a} closes`).
 - Upgrade step 2026121301 runs `confsubmissions_refresh_events()`, so activities made before this version get their
@@ -23,6 +26,8 @@
   overrides) above and below the description, with the activity header's *Closes:* / *Closed:* wording
   (`confsubmissions_cm_info_view()`). Nothing is added when the description is hidden or there is no close date; a
   blank description gets the date once (owner, 2026-12-13).
+- `.github/workflows/moodle-release.yml`: pushing a `v*` tag publishes the release to the Moodle Plugins directory
+  (owner, 2026-12-16, after the plugin was approved there).
 
 ### Fixed
 
