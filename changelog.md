@@ -31,6 +31,9 @@
 
 ### Fixed
 
+- The view page's track and status filter form still used Bootstrap 4's `form-inline`, which Moodle 5 keeps only in
+  its deprecated compatibility layer (missed by 0.1.9's Bootstrap 5 change; found by the 0.1.10 pre-flight's Behat
+  run with `--scss-deprecations`). It now uses `d-flex flex-wrap align-items-center`.
 - Notification emails whose template body is HTML were sent with their tags escaped, so readers saw `<p>` and
   `<div>` as text (owner, 2026-12-13). HTML bodies are now sent as HTML, with the placeholder values escaped once;
   Moodle auto-format and Markdown bodies are rendered through `format_text()`; plain-text bodies stay escaped with

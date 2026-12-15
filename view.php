@@ -341,7 +341,7 @@ if ($canviewall) {
     echo html_writer::start_tag('form', [
         'method' => 'get',
         'action' => $pageurl->out_omit_querystring(),
-        'class'  => 'form-inline mb-3',
+        'class'  => 'd-flex flex-wrap align-items-center mb-3',
     ]);
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'id', 'value' => $cm->id]);
 
