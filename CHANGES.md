@@ -17,6 +17,8 @@
 - Notification emails with an HTML template are now sent as HTML; before, readers saw the tags as text. Moodle
   auto-format and Markdown templates are rendered too, and plain-text templates keep their line breaks.
 - Abstracts and long-text answers show as paragraphs: a blank line starts a new paragraph.
+- The view page's filter form uses Bootstrap 5 classes in place of Bootstrap 4's `form-inline`, which Moodle 5 keeps
+  only in its deprecated compatibility layer.
 - Releases are now published to the Moodle Plugins directory from GitHub.
 
 See `changelog.md` for the full development history.
