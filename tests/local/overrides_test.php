@@ -377,6 +377,29 @@ final class overrides_test extends advanced_testcase {
     }
 
     /**
+     * A group override applies to the group's members even when the group's membership is
+     * hidden from them (Group membership visibility "Membership is hidden"): the student, as
+     * the viewer, gets the override's close date and may submit (production report, 2026-12-18).
+     */
+    public function test_group_override_applies_when_membership_is_hidden(): void {
+        $gen = $this->getDataGenerator();
+        $hidden = $gen->create_group([
+            'courseid' => $this->course->id,
+            'name' => 'Estonians',
+            'visibility' => GROUPS_VISIBILITY_NONE,
+        ]);
+        $close = $this->now + 10 * DAYSECS;
+        $this->override(['groupid' => $hidden->id, 'timeclose' => $close]);
+        // The member joins after the override exists, as on production.
+        $gen->create_group_member(['groupid' => $hidden->id, 'userid' => $this->carol->id]);
+
+        $this->setUser($this->carol);
+        $dates = overrides::effective_dates($this->instance(), (int) $this->carol->id);
+        $this->assertSame($close, $dates['timeclose']);
+        $this->assertTrue(api::can_submit_now($this->instance(), $this->context));
+    }
+
+    /**
      * Without moodle/site:accessallgroups in a separate-groups activity, an organiser cannot
      * delete the override of a group they do not see, or of a user outside their groups, by
      * sending its id (the list does not show it; the edit page already refused it).

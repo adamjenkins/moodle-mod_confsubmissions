@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- A group override did nothing for members of a group whose **Group membership visibility** is *Membership is hidden*:
+  they still saw the activity's own dates (activity header, view page, course page) and could not start a submission
+  after the activity closed (reported by the owner from production, 2026-12-18). Moodle hides such a membership from the
+  member when they are the one viewing, and `overrides::effective_dates()` asked for the user's groups that way. It
+  now asks for all their groups (`groups_get_user_groups(..., true)`).
+  Test: `overrides_test::test_group_override_applies_when_membership_is_hidden`.
+
 ## [0.1.10] - 2026-12-16
 
 ### Added

@@ -59,7 +59,10 @@ class overrides {
         $groupoverrides = [];
         if ($userid > 0) {
             $useroverride = $DB->get_record(self::TABLE, ['confsubmissions' => $instance->id, 'userid' => $userid]) ?: null;
-            $groupids = groups_get_user_groups((int) $instance->course, $userid)[0] ?? [];
+            // Every group the user is in, including those whose membership is hidden from the
+            // viewer ("Membership is hidden"): without $includehidden, core drops them when the
+            // member views their own dates, and the group's override never applied.
+            $groupids = groups_get_user_groups((int) $instance->course, $userid, true)[0] ?? [];
             if ($groupids) {
                 [$insql, $params] = $DB->get_in_or_equal(array_values($groupids), SQL_PARAMS_NAMED);
                 $params['instanceid'] = $instance->id;
